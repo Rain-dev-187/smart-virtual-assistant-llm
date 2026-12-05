@@ -8,6 +8,10 @@ class Settings(BaseSettings):
     llm_base_url: str = ""
     llm_model: str = ""
     api_key: str = ""  # kosong = auth mati (mode dev)
+    # Google Calendar / OAuth 2.0 (kosong = integrasi kalender belum aktif)
+    google_client_id: str = ""
+    google_client_secret: str = ""
+    google_redirect_uri: str = "http://localhost:8000/api/calendar/callback"
 
     class Config:
         env_file = ".env"
