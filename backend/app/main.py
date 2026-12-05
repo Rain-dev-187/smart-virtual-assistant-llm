@@ -3,11 +3,14 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.api.routes import avatar, chat, health, share
 from app.db.session import engine
+
+# Diimpor supaya tabel chat ikut terdaftar di Base yang sama dengan avatar.
+from app.models import chat as _chat_models  # noqa: F401
 from app.models.avatar import Base as AvatarBase
 
 app = FastAPI(title="VITY API")
 
-# Tabel fitur avatar dibuat otomatis saat startup (tabel lain menyusul via migrasi).
+# Tabel avatar dan chat dibuat otomatis saat startup (satu Base yang sama).
 AvatarBase.metadata.create_all(bind=engine)
 
 app.add_middleware(
