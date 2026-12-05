@@ -1,3 +1,4 @@
+$isi = @'
 name: CI/CD
 
 on:
@@ -85,3 +86,5 @@ jobs:
           name: vity-rilis-${{ github.sha }}
           path: rilis
           retention-days: 30
+'@
+[IO.File]::WriteAllText("$PWD\.github\workflows\ci.yml", $isi, (New-Object Text.UTF8Encoding $false))
