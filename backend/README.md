@@ -1,4 +1,4 @@
-# Backend — Smart Virtual Assistant (v0.2 / riwayat chat + auth)
+# Backend — VITY (v0.2 / riwayat chat + auth)
 
 Backend FastAPI. Yang sudah jalan:
 
@@ -30,7 +30,7 @@ Test:
 pytest tests/ -v
 ```
 
-## Fitur avatar CEPIRIT
+## Fitur avatar VITY
 
 Avatar bisa diganti user dan dianimasikan. Saat ada progress berjalan
 (chat diproses, kode dikirim, avatar disimpan) frontend menampilkan

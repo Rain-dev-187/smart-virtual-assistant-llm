@@ -1,7 +1,7 @@
 from fastapi import APIRouter, Depends
 
 from app.api.deps import require_api_key
-from app.db import memory as store
+from app.db import chat_store as store
 from app.schemas.chat import ChatMessage, ChatRequest, ChatResponse, HistoryResponse
 from app.services.llm import generate_reply
 
@@ -17,7 +17,9 @@ def chat(req: ChatRequest, _auth: None = Depends(require_api_key)):
     history = [
         {"role": m.role, "content": m.content} for m in store.get_history(session_id)
     ]
-    reply, mode = generate_reply(req.message, history=history[:-1])  # tanpa pesan barusan
+    reply, mode = generate_reply(
+        req.message, history=history[:-1]
+    )  # tanpa pesan barusan
     store.add_message(session_id, "assistant", reply)
 
     return ChatResponse(reply=reply, mode=mode, session_id=session_id)

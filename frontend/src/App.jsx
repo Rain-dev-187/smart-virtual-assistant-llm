@@ -1,15 +1,20 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
+import AuthScreen from "./components/AuthScreen";
+import AvatarStudio from "./components/AvatarStudio";
+import { AvatarProvider } from "./lib/avatar";
+import { simpanBlobUrl } from "./lib/lampiran";
+import { salinFile, hapusFile } from "./lib/fileStore";
 import ChatScreen from "./components/ChatScreen";
 import Drawer from "./components/Drawer";
 import { MenuSheet } from "./components/SettingsMenu";
 import SettingsModal from "./components/SettingsModal";
 import { Artefak } from "./components/SmallScreens";
-import { Sheet, MobileTopBar, MobileTabBar } from "./components/ui";
+import { Sheet, SheetHeader, MobileTopBar, MobileTabBar } from "./components/ui";
 import {
   IconRail,
   GaleriSidebar,
   RightPanel,
-  ProfilCepirit,
+  ProfilVity,
   SearchModal,
   SasaranPage,
   GaleriPage,
@@ -19,15 +24,150 @@ import {
   GALERI_LABEL,
   TIPE_ARTEFAK,
 } from "./components/Desktop";
+import {
+  muatObrolan,
+  simpanObrolan,
+  obrolanAwal,
+  buatObrolanBaru,
+  judulDariPesan,
+  obrolanUtama,
+  ACTIVE_CHAT_KEY,
+  SESSION_KEY,
+} from "./lib/chats";
 
-export default function App() {
+function AppInner() {
+  const [authed, setAuthed] = useState(() => {
+    try {
+      return (
+        localStorage.getItem("vity_authed") === "1" ||
+        sessionStorage.getItem("vity_authed") === "1"
+      );
+    } catch {
+      return false;
+    }
+  });
+  const handleAuthSuccess = (identifier, remember) => {
+    try {
+      if (remember) localStorage.setItem("vity_authed", "1");
+      else sessionStorage.setItem("vity_authed", "1");
+      localStorage.setItem("vity_user", identifier);
+    } catch {}
+    setAuthed(true);
+  };
+  const handleLogout = () => {
+    try {
+      localStorage.removeItem("vity_authed");
+      sessionStorage.removeItem("vity_authed");
+    } catch {}
+    setSettingsOpen(false);
+    setAuthed(false);
+  };
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [stack, setStack] = useState([]); // tumpukan halaman bottom-sheet
   const [view, setView] = useState("chat"); // chat | sasaran | galeri
+
+  /* ---------- Obrolan selingan (multi-chat) ----------
+     Daftar obrolan kesimpen di localStorage; tiap obrolan punya sesi
+     backend sendiri + pesan-pesannya sendiri, jadi bisa dibuka lagi
+     besok (chip pemisah harinya kepakai). Obrolan pertama = obrolan
+     yang selama ini dipakai, sesinya ikut pindah. */
+  const [chats, setChats] = useState(() => muatObrolan() || [obrolanAwal()]);
+  const [activeChatId, setActiveChatId] = useState(() => {
+    try {
+      return localStorage.getItem(ACTIVE_CHAT_KEY) || "";
+    } catch {
+      return "";
+    }
+  });
+  const activeChat = chats.find((c) => c.id === activeChatId) || obrolanUtama(chats) || chats[0];
+  useEffect(() => {
+    simpanObrolan(chats);
+  }, [chats]);
+  useEffect(() => {
+    try {
+      localStorage.setItem(ACTIVE_CHAT_KEY, activeChat.id);
+    } catch {}
+  }, [activeChat.id]);
+
+  /* KontrolData baca session_id dari localStorage key yang sama, jadi
+     sesi obrolan aktif selalu dicerminkan ke sana. */
+  const cerminkanSesi = (sessionId) => {
+    try {
+      localStorage.setItem(SESSION_KEY, sessionId || "");
+    } catch {}
+  };
+  const pilihObrolan = (id) => {
+    const target = chats.find((c) => c.id === id);
+    if (!target) return;
+    setActiveChatId(id);
+    cerminkanSesi(target.sessionId);
+    setView("chat");
+  };
+  const buatObrolan = () => {
+    const baru = buatObrolanBaru();
+    setChats((cs) => [baru, ...cs]);
+    setActiveChatId(baru.id);
+    cerminkanSesi("");
+    setView("chat");
+  };
+  const updatePesanObrolan = (messages) => {
+    setChats((cs) =>
+      cs.map((c) => {
+        if (c.id !== activeChat.id) return c;
+        /* Judul otomatis dari pesan pertama user (selama masih "Obrolan baru"). */
+        let title = c.title;
+        if (title === "Obrolan baru") {
+          const pertama = messages.find((m) => m.role === "user");
+          if (pertama) title = judulDariPesan(pertama.text);
+        }
+        return { ...c, title, messages, updatedAt: Date.now() };
+      })
+    );
+  };
+  const updateSesiObrolan = (sessionId) => {
+    cerminkanSesi(sessionId);
+    setChats((cs) => cs.map((c) => (c.id === activeChat.id ? { ...c, sessionId } : c)));
+  };
+  const pinObrolan = (id) => {
+    setChats((cs) => cs.map((c) => (c.id === id ? { ...c, pinned: !c.pinned } : c)));
+  };
+  const renameObrolan = (id, title) => {
+    const t = (title || "").trim();
+    if (!t) return;
+    setChats((cs) => cs.map((c) => (c.id === id ? { ...c, title: t } : c)));
+  };
+  const arsipObrolan = (id) => {
+    setChats((cs) => cs.map((c) => (c.id === id ? { ...c, archived: true } : c)));
+    if (id === activeChat.id) {
+      const lain = chats.find((c) => c.id !== id && !c.archived);
+      if (lain) pilihObrolan(lain.id);
+      else buatObrolan();
+    }
+  };
+  const hapusObrolan = (id) => {
+    const sisa = chats.filter((c) => c.id !== id);
+    if (!sisa.length) {
+      const baru = buatObrolanBaru();
+      setChats([baru]);
+      setActiveChatId(baru.id);
+      cerminkanSesi("");
+      setView("chat");
+      return;
+    }
+    setChats(sisa);
+    if (id === activeChat.id) {
+      const pertama = sisa.find((c) => !c.archived) || sisa[0];
+      pilihObrolan(pertama.id);
+    }
+  };
+  const bukaArsip = (id) => {
+    setChats((cs) => cs.map((c) => (c.id === id ? { ...c, archived: false } : c)));
+    pilihObrolan(id);
+  };
   const [chatSide, setChatSide] = useState(false);
   const [chatPinned, setChatPinned] = useState(() => {
     try {
-      return localStorage.getItem("cepirit_chat_pinned") === "1";
+      return localStorage.getItem("vity_chat_pinned") === "1";
     } catch {
       return false;
     }
@@ -36,7 +176,7 @@ export default function App() {
     setChatPinned((p) => {
       const next = !p;
       try {
-        localStorage.setItem("cepirit_chat_pinned", next ? "1" : "0");
+        localStorage.setItem("vity_chat_pinned", next ? "1" : "0");
       } catch {}
       return next;
     });
@@ -45,10 +185,48 @@ export default function App() {
     if (!chatPinned) setChatSide(false);
   };
   const sidebarOpen = chatPinned || chatSide; // sidebar percakapan (desktop)
-  const [rightOpen, setRightOpen] = useState(false); // panel kanan (desktop)
+  /* Panel kanan (profil VITY) terbuka sejak awal di desktop — seperti
+     sidebar profil di Muse; di HP tetap tertutup. */
+  const [rightOpen, setRightOpen] = useState(() => {
+    try {
+      return window.matchMedia("(min-width: 768px)").matches;
+    } catch {
+      return false;
+    }
+  });
   const [goals, setGoals] = useState([]);
-  const [artifacts, setArtifacts] = useState([]);
+  const [artifacts, setArtifacts] = useState(() => {
+    try {
+      const raw = localStorage.getItem("vity_artifacts");
+      const arr = raw ? JSON.parse(raw) : [];
+      if (!Array.isArray(arr)) return [];
+      /* Artefak lama belum punya stempel waktu — dibuat diambil dari id-nya
+         (id = Date.now() + acak, jadi kira-kira waktu dibuatnya). */
+      return arr.map((a) => ({
+        ...a,
+        dibuat: typeof a.dibuat === "number" ? a.dibuat : typeof a.id === "number" ? a.id : Date.now(),
+        terakhirDibuka: typeof a.terakhirDibuka === "number" ? a.terakhirDibuka : null,
+      }));
+    } catch {
+      return [];
+    }
+  });
+  useEffect(() => {
+    try {
+      localStorage.setItem("vity_artifacts", JSON.stringify(artifacts));
+    } catch {}
+  }, [artifacts]);
   const [galeriFilter, setGaleriFilter] = useState("semua");
+  /* Urutan + tampilan Galeri (menu titik tiga) — tersimpan supaya tetap
+     sama saat dibuka lagi. */
+  const [galeriSort, setGaleriSort] = useState(() => {
+    try { return localStorage.getItem("vity_galeri_sort") || "terakhir-dibuka"; } catch { return "terakhir-dibuka"; }
+  });
+  const [galeriView, setGaleriView] = useState(() => {
+    try { return localStorage.getItem("vity_galeri_view") || "grid"; } catch { return "grid"; }
+  });
+  useEffect(() => { try { localStorage.setItem("vity_galeri_sort", galeriSort); } catch {} }, [galeriSort]);
+  useEffect(() => { try { localStorage.setItem("vity_galeri_view", galeriView); } catch {} }, [galeriView]);
   const [pendingKategori, setPendingKategori] = useState(null);
   const [searchOpen, setSearchOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -67,13 +245,36 @@ export default function App() {
     back();
   };
 
-  const addArtefak = (nama, tipe) => {
+  /* dataUrl: gambar jadi thumb, dokumen kecil (<=1 MB) tersimpan supaya
+     bisa dibuka lagi; blobUrl (file asli sesi ini) cuma di cache runtime,
+     tidak ikut tersimpan ke localStorage. */
+  const addArtefak = (nama, tipe, dataUrl, blobUrl, fileId) => {
     const t = TIPE_ARTEFAK.find((x) => x.key === tipe);
+    const id = Date.now() + Math.random();
+    if (blobUrl) simpanBlobUrl(id, blobUrl);
+    /* File asli di IndexedDB disalin ke id artefak ini supaya artefaknya
+       tetap bisa dibuka setelah reload, walau pesan chat-nya dihapus. */
+    if (fileId) salinFile(fileId, id).catch(() => {});
     setArtifacts((a) => [
       ...a,
-      { id: Date.now(), nama, tipe, emoji: t?.emoji || "📄", tipeLabel: t?.label || tipe },
+      {
+        id,
+        nama,
+        tipe,
+        emoji: t?.emoji || "📄",
+        tipeLabel: t?.label || tipe,
+        dibuat: Date.now(),
+        terakhirDibuka: null,
+        ...(tipe === "gambar" && dataUrl ? { thumb: dataUrl } : {}),
+        ...(tipe !== "gambar" && dataUrl ? { dataUrl } : {}),
+      },
     ]);
-    back();
+  };
+
+  /* Catat kapan sebuah artefak terakhir dibuka (dipakai urutan
+     "Terakhir dibuka" di menu titik tiga Galeri). */
+  const tandaiArtefakDibuka = (id) => {
+    setArtifacts((a) => a.map((x) => (x.id === id ? { ...x, terakhirDibuka: Date.now() } : x)));
   };
 
   const filteredArtifacts =
@@ -95,6 +296,7 @@ export default function App() {
               setSettingsOpen(true);
             }}
             onOpenLapor={() => openSheet("lapor-form")}
+            onOpenAvatar={() => openSheet("avatar")}
           />
         );
       case "lapor-form":
@@ -114,13 +316,20 @@ export default function App() {
           />
         ) : null;
       case "artefak-form":
-        return <ArtefakForm onSubmit={addArtefak} onBack={back} />;
+        return <ArtefakForm onSubmit={(nama, tipe) => { addArtefak(nama, tipe); back(); }} onBack={back} />;
       case "profil":
+        /* Tombol kembali di sini dihapus (2026-11-20): sheet HP kini maks
+           80vh dengan garis geser, jadi jalan keluarnya geser ke bawah. */
         return (
-          <div className="px-2 pt-2">
-            <ProfilCepirit />
+          <div>
+            <SheetHeader title="Profil" />
+            <div className="px-2 pt-2">
+              <ProfilVity onEditAvatar={() => openSheet("avatar")} />
+            </div>
           </div>
         );
+      case "avatar":
+        return <AvatarStudio onBack={back} />;
       default:
         return null;
     }
@@ -145,6 +354,11 @@ export default function App() {
         onToggleChatSide={() => setChatSide((s) => !s)}
         onOpenProfile={openProfile}
         panelOpen={rightOpen}
+        chat={activeChat}
+        sessionId={activeChat.sessionId}
+        onMessagesChange={updatePesanObrolan}
+        onSessionIdChange={updateSesiObrolan}
+        onAddArtefak={addArtefak}
       />
     ) : view === "sasaran" ? (
       <SasaranPage
@@ -159,8 +373,15 @@ export default function App() {
       <GaleriPage
         artifacts={filteredArtifacts}
         filterLabel={GALERI_LABEL[galeriFilter]}
+        filter={galeriFilter}
+        onFilter={setGaleriFilter}
         onCreate={() => openSheet("artefak-form")}
-        onDelete={(id) => setArtifacts((a) => a.filter((x) => x.id !== id))}
+        onDelete={(id) => { setArtifacts((a) => a.filter((x) => x.id !== id)); hapusFile(id).catch(() => {}); }}
+        sort={galeriSort}
+        onSort={setGaleriSort}
+        view={galeriView}
+        onView={setGaleriView}
+        onBuka={tandaiArtefakDibuka}
       />
     );
 
@@ -168,6 +389,14 @@ export default function App() {
     setView(v);
     if (v !== "galeri") setGaleriFilter("semua");
   };
+
+  if (!authed) {
+    return (
+      <div className="h-full bg-[#171717]">
+        <AuthScreen onSuccess={handleAuthSuccess} />
+      </div>
+    );
+  }
 
   return (
     <div className="h-full bg-[#171717]">
@@ -189,6 +418,15 @@ export default function App() {
           }}
           pinned={chatPinned}
           onTogglePin={toggleChatPin}
+          chats={chats}
+          activeChatId={activeChat.id}
+          onSelectChat={pilihObrolan}
+          onCreateChat={buatObrolan}
+          onPinChat={pinObrolan}
+          onRenameChat={renameObrolan}
+          onArchiveChat={arsipObrolan}
+          onDeleteChat={hapusObrolan}
+          onOpenArchived={bukaArsip}
         />
       </div>
 
@@ -218,6 +456,15 @@ export default function App() {
               onOpenSheet={(page) => openSheet(page)}
               pinned={chatPinned}
               onTogglePin={toggleChatPin}
+              chats={chats}
+              activeChatId={activeChat.id}
+              onSelectChat={pilihObrolan}
+              onCreateChat={buatObrolan}
+              onPinChat={pinObrolan}
+              onRenameChat={renameObrolan}
+              onArchiveChat={arsipObrolan}
+              onDeleteChat={hapusObrolan}
+              onOpenArchived={bukaArsip}
             />
           </aside>
         )}
@@ -230,18 +477,14 @@ export default function App() {
 
         <main className="flex-1 min-w-0 h-full relative">{mainView}</main>
 
-        {view === "chat" && rightOpen && <RightPanel onClose={() => setRightOpen(false)} />}
+        {view === "chat" && rightOpen && (
+          <RightPanel onClose={() => setRightOpen(false)} onEditAvatar={() => openSheet("avatar")} />
+        )}
       </div>
 
       {/* Modal pengaturan 2 kolom */}
       {settingsOpen && (
-        <SettingsModal
-          onClose={() => setSettingsOpen(false)}
-          onLogout={() => {
-            setSettingsOpen(false);
-            alert("Anda telah logout (demo).");
-          }}
-        />
+        <SettingsModal onClose={() => setSettingsOpen(false)} onLogout={handleLogout} />
       )}
 
       {/* Modal pencarian */}
@@ -262,5 +505,15 @@ export default function App() {
         </Sheet>
       )}
     </div>
+  );
+}
+
+/* AvatarProvider membungkus seluruh app (termasuk layar login)
+   supaya konfigurasi avatar user berlaku global. */
+export default function App() {
+  return (
+    <AvatarProvider>
+      <AppInner />
+    </AvatarProvider>
   );
 }

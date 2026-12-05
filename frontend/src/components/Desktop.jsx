@@ -1,6 +1,8 @@
-import React, { useState, useEffect } from "react";
-import { I, CepiritAvatar, SheetHeader } from "./ui";
+import React, { useState, useEffect, useRef } from "react";
+import { I, VityAvatar, SheetHeader, Lightbox, PdfViewer } from "./ui";
 import Drawer from "./Drawer";
+import { getDisplayName, setDisplayName, avatarApi, useAvatar } from "../lib/avatar";
+import { urlFileLampiranAsync } from "../lib/lampiran";
 
 /* ---------- Ikon SVG kecil ---------- */
 const sw = { fill: "none", stroke: "currentColor", strokeWidth: 1.9, strokeLinecap: "round", strokeLinejoin: "round" };
@@ -33,7 +35,7 @@ export function IconRail({ view, onView, onOpenChatSide, onOpenSearch, onOpenMen
   return (
     <nav className="w-[68px] shrink-0 h-full border-r border-white/10 flex flex-col items-center py-4 gap-1.5 bg-[#171717]">
       <div className="mb-3">
-        <CepiritAvatar size={40} label={false} />
+        <VityAvatar size={40} label={false} />
       </div>
       <button className={btn(view === "chat")} onClick={() => { onView("chat"); onOpenChatSide(); }} title="Obrolan">
         {I.chat}
@@ -64,7 +66,7 @@ const SEARCH_RECENTS = [
     id: 1,
     kind: "chat",
     title: "Obrolan utama",
-    preview: "balikin cepirit ke tengah, header nya ubah jadi shadow aja",
+    preview: "balikin vity ke tengah, header nya ubah jadi shadow aja",
     time: "baru saja",
   },
   {
@@ -199,7 +201,7 @@ export function GaleriSidebar({ filter, onFilter }) {
   );
 }
 
-/* ---------- Konten profil CEPIRIT (dipakai panel kanan & sheet profil) ---------- */
+/* ---------- Konten profil VITY (dipakai panel kanan & sheet profil) ---------- */
 /* ---------- Ikon tambahan untuk panel profil ---------- */
 const CLOCK_ICON = (
   <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round">
@@ -238,7 +240,7 @@ const HARI_INI = [
 const RIWAYAT = [
   {
     judul: "Perform this action on your GitHub account",
-    desc: "Muse ingin memperbesar lagi ukuran avatar CEPIRIT untuk tampilan mobile.",
+    desc: "Muse ingin memperbesar lagi ukuran avatar VITY untuk tampilan mobile.",
     waktu: "Diizinkan • 3 menit yang lalu",
   },
   {
@@ -248,9 +250,84 @@ const RIWAYAT = [
   },
 ];
 
-/* ---------- Isi profil CEPIRIT (panel kanan) ---------- */
-export function ProfilCepirit() {
+/* Salin teks — navigator.clipboard hanya ada di konteks aman, jadi di HP
+   lewat IP LAN (http) pakai fallback textarea + execCommand. */
+const salinTeks = async (text) => {
+  try {
+    if (navigator.clipboard && window.isSecureContext) {
+      await navigator.clipboard.writeText(text);
+      return true;
+    }
+  } catch { /* lanjut ke fallback */ }
+  try {
+    const ta = document.createElement("textarea");
+    ta.value = text;
+    ta.setAttribute("readonly", "");
+    ta.style.position = "fixed";
+    ta.style.top = "0";
+    ta.style.opacity = "0";
+    document.body.appendChild(ta);
+    ta.select();
+    ta.setSelectionRange(0, ta.value.length);
+    const ok = document.execCommand("copy");
+    document.body.removeChild(ta);
+    return ok;
+  } catch {
+    return false;
+  }
+};
+
+/* ---------- Isi profil VITY (panel kanan) ---------- */
+export function ProfilVity({ onEditAvatar } = {}) {
   const [tab, setTab] = useState(0);
+  const [nama, setNama] = useState(getDisplayName());
+  const { config } = useAvatar();
+  const [menuPensil, setMenuPensil] = useState(false);
+  const [dialogNama, setDialogNama] = useState(false);
+  const [namaBaru, setNamaBaru] = useState("");
+  const [toast, setToast] = useState(null);
+  const toastTimer = useRef(null);
+
+  /* Nama bisa diubah dari panel mana pun (desktop + sheet HP) — sinkron
+     lewat event yang disiarkan setDisplayName. */
+  useEffect(() => {
+    const onNama = (e) => setNama((e && e.detail) || getDisplayName());
+    window.addEventListener("vity:display-name", onNama);
+    return () => window.removeEventListener("vity:display-name", onNama);
+  }, []);
+
+  const tampilToast = (text) => {
+    setToast(text);
+    if (toastTimer.current) clearTimeout(toastTimer.current);
+    toastTimer.current = setTimeout(() => setToast(null), 1800);
+  };
+
+  const bukaDialogNama = () => {
+    setMenuPensil(false);
+    setNamaBaru(nama);
+    setDialogNama(true);
+  };
+  const simpanNama = () => {
+    setNama(setDisplayName(namaBaru));
+    setDialogNama(false);
+  };
+
+  /* Bagikan avatar: lembar berbagi bawaan HP/browser; kalau tidak tersedia
+     (misal http IP LAN), fallback salin tautan gambar avatar. */
+  const bagikanAvatar = async () => {
+    setMenuPensil(false);
+    const url = avatarApi.renderUrl(config);
+    try {
+      if (navigator.share) {
+        await navigator.share({ url });
+        return;
+      }
+    } catch (err) {
+      if (err && err.name === "AbortError") return;
+    }
+    tampilToast((await salinTeks(url)) ? "Tautan avatar disalin" : "Gagal membagikan avatar");
+  };
+
   const tabs = [
     { icon: I.menu, label: "Hari ini" },
     { icon: I.shield, label: "Persetujuan" },
@@ -263,14 +340,48 @@ export function ProfilCepirit() {
       {/* Header profil */}
       <div className="flex flex-col items-center">
         <div className="relative">
-          <CepiritAvatar size={96} label={false} />
-          <span className="absolute bottom-1 right-1 w-8 h-8 rounded-full bg-card2 border-2 border-[#171717] flex items-center justify-center text-gray-300">
+          <VityAvatar size={96} label={false} />
+          <button
+            onClick={() => setMenuPensil((v) => !v)}
+            title="Opsi avatar"
+            aria-label="Opsi avatar"
+            className="absolute bottom-1 right-1 w-8 h-8 rounded-full bg-card2 border-2 border-[#171717] flex items-center justify-center text-gray-300 hover:text-white"
+          >
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
               <path d="M17 3a2.8 2.8 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5z" />
             </svg>
-          </span>
+          </button>
+          {/* Menu pensil ala Muse: Ubah avatar / Edit nama / Bagikan avatar */}
+          {menuPensil && (
+            <>
+              <div className="fixed inset-0 z-40" onClick={() => setMenuPensil(false)} />
+              <div className="absolute top-full mt-2 left-1/2 -translate-x-1/2 z-50 w-[210px] bg-card2 rounded-2xl py-2 shadow-2xl border border-white/10">
+                <button
+                  onClick={() => { setMenuPensil(false); onEditAvatar && onEditAvatar(); }}
+                  className="w-full flex items-center gap-3 px-4 py-2.5 text-[15px] text-white hover:bg-white/10"
+                >
+                  <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" /><circle cx="12" cy="7" r="4" /></svg>
+                  Ubah avatar
+                </button>
+                <button
+                  onClick={bukaDialogNama}
+                  className="w-full flex items-center gap-3 px-4 py-2.5 text-[15px] text-white hover:bg-white/10"
+                >
+                  <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M17 3a2.8 2.8 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5z" /></svg>
+                  Edit nama
+                </button>
+                <button
+                  onClick={bagikanAvatar}
+                  className="w-full flex items-center gap-3 px-4 py-2.5 text-[15px] text-white hover:bg-white/10"
+                >
+                  <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="18" cy="5" r="3" /><circle cx="6" cy="12" r="3" /><circle cx="18" cy="19" r="3" /><line x1="8.59" y1="13.51" x2="15.42" y2="17.49" /><line x1="15.41" y1="6.51" x2="8.59" y2="10.49" /></svg>
+                  Bagikan avatar
+                </button>
+              </div>
+            </>
+          )}
         </div>
-        <div className="text-xl font-semibold mt-3">CEPIRIT</div>
+        <div className="text-xl font-semibold mt-3">{nama}</div>
         <div className="text-gray-400 text-[14px] mt-1.5 flex items-center gap-1.5">
           <span className="w-2 h-2 rounded-full bg-green-500" />
           Terhubung
@@ -350,8 +461,8 @@ export function ProfilCepirit() {
       {/* Tab: Profil */}
       {tab === 3 && (
         <div>
-          <h3 className="text-[17px] font-semibold mt-6 mb-3">CEPIRIT</h3>
-          <button className="w-full bg-card hover:bg-card2 rounded-full py-2.5 text-[15px] text-white flex items-center justify-center gap-2 transition-colors">
+          <h3 className="text-[17px] font-semibold mt-6 mb-3">{nama}</h3>
+          <button onClick={bukaDialogNama} className="w-full bg-card hover:bg-card2 rounded-full py-2.5 text-[15px] text-white flex items-center justify-center gap-2 transition-colors">
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
               <path d="M17 3a2.8 2.8 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5z" />
             </svg>
@@ -369,19 +480,64 @@ export function ProfilCepirit() {
           </div>
         </div>
       )}
+
+      {/* Dialog edit nama asisten */}
+      {dialogNama && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 px-6"
+          onClick={() => setDialogNama(false)}
+        >
+          <div
+            className="bg-card2 rounded-3xl p-5 w-full max-w-sm"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="text-[17px] font-medium">Edit nama</div>
+            <input
+              value={namaBaru}
+              onChange={(e) => setNamaBaru(e.target.value)}
+              onKeyDown={(e) => e.key === "Enter" && simpanNama()}
+              placeholder="Nama asisten"
+              maxLength={30}
+              autoFocus
+              className="w-full mt-4 bg-card rounded-2xl px-4 py-3 text-[16px] text-white placeholder-gray-500 outline-none border border-white/10 focus:border-accent"
+            />
+            <div className="flex gap-3 mt-5">
+              <button
+                onClick={() => setDialogNama(false)}
+                className="flex-1 py-2.5 rounded-full bg-white/10 text-white text-[15px]"
+              >
+                Batal
+              </button>
+              <button
+                onClick={simpanNama}
+                className="flex-1 py-2.5 rounded-full bg-accent text-[var(--vity-on-accent,white)] text-[15px]"
+              >
+                Simpan
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Umpan balik bagikan avatar (toast singkat) */}
+      {toast && (
+        <div className="fixed top-16 left-1/2 -translate-x-1/2 z-50 bg-white text-black text-[14px] px-4 py-2 rounded-full shadow-xl whitespace-nowrap">
+          {toast}
+        </div>
+      )}
     </div>
   );
 }
 
 /* ---------- Panel kanan (desktop, tampilan chat) ---------- */
-export function RightPanel({ onClose }) {
+export function RightPanel({ onClose, onEditAvatar }) {
   return (
     <aside className="hidden xl:flex w-80 shrink-0 h-full border-l border-white/10 flex-col p-6 overflow-y-auto no-scrollbar bg-[#171717]">
       <div className="flex justify-end">
         <button onClick={onClose} className="text-gray-500 hover:text-white text-2xl leading-none" aria-label="Tutup panel">×</button>
       </div>
       <div className="mt-2">
-        <ProfilCepirit />
+        <ProfilVity onEditAvatar={onEditAvatar} />
       </div>
     </aside>
   );
@@ -445,36 +601,275 @@ export function SasaranPage({ goals, onSelectKategori, onDeleteGoal }) {
 }
 
 /* ---------- Halaman Galeri / Artefak ---------- */
-export function GaleriPage({ artifacts, filterLabel, onCreate, onDelete }) {
+export function GaleriPage({ artifacts, filterLabel, filter, onFilter, onCreate, onDelete, sort = "terakhir-dibuka", onSort = () => {}, view = "grid", onView = () => {}, onBuka = () => {} }) {
+  const [daftarGambar, setDaftarGambar] = useState(null); // snapshot gambar saat viewer dibuka
+  const [idxGambar, setIdxGambar] = useState(null);
+  /* Daftar gambar di viewer: urutannya dibekukan saat dibuka (supaya tidak
+     berubah saat "Terakhir dibuka" tercatat), tapi yang sudah dihapus
+     ikut hilang dari daftar. */
+  const gambarViewer = daftarGambar ? daftarGambar.filter((x) => artifacts.some((a) => a.id === x.id)) : [];
+  const [pdfDibuka, setPdfDibuka] = useState(null);
+  const [modePilih, setModePilih] = useState(false);
+  const [terpilih, setTerpilih] = useState([]);
+  /* Urutan daftar — "Terakhir diubah" tidak ada karena artefak di VITY
+     tidak pernah diubah setelah dibuat (urutannya akan sama persis dengan
+     "Terakhir dibuat"). */
+  const URUTKAN = [
+    { key: "terakhir-dibuka", label: "Terakhir dibuka" },
+    { key: "terakhir-dibuat", label: "Terakhir dibuat" },
+    { key: "judul", label: "Judul" },
+  ];
+  const artefakTerurut = [...artifacts].sort((a, b) => {
+    if (sort === "judul") return (a.nama || "").localeCompare(b.nama || "", "id");
+    if (sort === "terakhir-dibuka") return (b.terakhirDibuka || b.dibuat || 0) - (a.terakhirDibuka || a.dibuat || 0);
+    return (b.dibuat || 0) - (a.dibuat || 0);
+  });
+  /* Ketuk kartu buat buka: gambar tampil layar penuh; PDF dibuka di
+     penampil dalam aplikasi; dokumen lain dibuka di tab baru. File diambil
+     dari IndexedDB kalau blob sesi ini sudah tidak ada. */
+  const bukaArtefak = async (a) => {
+    if (a.thumb) {
+      const daftar = artefakTerurut.filter((x) => x.thumb);
+      const idx = daftar.findIndex((x) => x.id === a.id);
+      if (idx < 0) return;
+      setDaftarGambar(daftar);
+      setIdxGambar(idx);
+      onBuka(a.id);
+      return;
+    }
+    const url = await urlFileLampiranAsync(a);
+    if (!url) {
+      window.alert("File ini tidak bisa dibuka lagi. Upload ulang filenya ya.");
+      return;
+    }
+    onBuka(a.id);
+    if ((a.nama || "").toLowerCase().endsWith(".pdf")) return setPdfDibuka({ url, nama: a.nama, id: a.id });
+    window.open(url, "_blank");
+  };
+  /* Dalam mode Pilih, ketuk kartu menandai/membatalkan pilihan, bukan buka. */
+  const alihPilih = (a) => {
+    if (!modePilih) return bukaArtefak(a);
+    setTerpilih((t) => (t.includes(a.id) ? t.filter((x) => x !== a.id) : [...t, a.id]));
+  };
+  const keluarModePilih = () => {
+    setModePilih(false);
+    setTerpilih([]);
+  };
+  const hapusTerpilih = () => {
+    if (!terpilih.length) return;
+    if (!window.confirm(`Hapus ${terpilih.length} artefak?`)) return;
+    terpilih.forEach((id) => onDelete(id));
+    keluarModePilih();
+  };
+  const [menuKategori, setMenuKategori] = useState(false);
+  const [menuOpsi, setMenuOpsi] = useState(false);
   return (
     <div className="h-full overflow-y-auto no-scrollbar">
       <div className="max-w-5xl mx-auto px-6 pt-14 pb-24 md:py-8">
-        <div className="flex items-center justify-between mb-10 flex-wrap gap-3">
-          <h1 className="text-[28px] font-bold">{filterLabel}</h1>
+        {/* Header ala Spaces: judul bisa diketuk buat ganti kategori,
+            titik tiga buat opsi, tombol + bundar buat artefak baru. */}
+        <div className="relative flex items-center justify-between mb-10 flex-wrap gap-3">
+          <button
+            onClick={() => {
+              setMenuKategori((o) => !o);
+              setMenuOpsi(false);
+            }}
+            className="flex items-center gap-1 text-[28px] font-bold"
+            aria-label="Pilih kategori artefak"
+          >
+            {filterLabel}
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#888" strokeWidth="2.2" strokeLinecap="round">
+              <polyline points="6 9 12 15 18 9" />
+            </svg>
+          </button>
           <div className="flex items-center gap-2">
-            <button className="bg-card2 text-white rounded-full px-5 py-2.5 text-[15px] font-medium hover:bg-white/10">Pilih</button>
-            <button onClick={onCreate} className="bg-accent text-white rounded-full px-5 py-2.5 text-[15px] font-medium hover:opacity-90">
-              + Buat artefak
+            <div className="relative">
+              <button
+                onClick={() => {
+                  setMenuOpsi((o) => !o);
+                  setMenuKategori(false);
+                }}
+                className="w-11 h-11 rounded-full bg-card2 flex items-center justify-center text-xl"
+                aria-label="Opsi"
+              >
+                ⋯
+              </button>
+              {menuOpsi && (
+                <>
+                  <div className="fixed inset-0 z-10 cursor-default" onClick={() => setMenuOpsi(false)} />
+                  <div className="absolute right-0 top-12 z-20 w-64 bg-card2 rounded-2xl shadow-2xl border border-white/5 overflow-hidden animate-pop-in py-2">
+                    <button
+                      onClick={() => {
+                        onCreate();
+                        setMenuOpsi(false);
+                      }}
+                      className="w-full flex items-center gap-3 px-4 py-2.5 hover:bg-white/5 text-left transition-colors"
+                    >
+                      <span className="text-gray-300 shrink-0 text-xl leading-none">+</span>
+                      <span className="flex-1 text-[15px] text-white leading-snug">Buat artefak</span>
+                    </button>
+                    <div className="h-px bg-white/10 mx-3 my-1" />
+                    <button
+                      onClick={() => {
+                        setModePilih(true);
+                        setTerpilih([]);
+                        setMenuOpsi(false);
+                      }}
+                      className="w-full flex items-center gap-3 px-4 py-2.5 hover:bg-white/5 text-left transition-colors"
+                    >
+                      <span className="flex-1 text-[15px] text-white leading-snug">Pilih</span>
+                    </button>
+                    <div className="h-px bg-white/10 mx-3 my-1" />
+                    {URUTKAN.map((u) => (
+                      <button
+                        key={u.key}
+                        onClick={() => {
+                          onSort(u.key);
+                          setMenuOpsi(false);
+                        }}
+                        className="w-full flex items-center gap-3 px-4 py-2.5 hover:bg-white/5 text-left transition-colors"
+                      >
+                        <span className="flex-1 text-[15px] text-white leading-snug">{u.label}</span>
+                        {sort === u.key && (
+                          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" className="text-accent shrink-0">
+                            <polyline points="20 6 9 17 4 12" />
+                          </svg>
+                        )}
+                      </button>
+                    ))}
+                    <div className="h-px bg-white/10 mx-3 my-1" />
+                    <button
+                      onClick={() => {
+                        onView("grid");
+                        setMenuOpsi(false);
+                      }}
+                      className="w-full flex items-center gap-3 px-4 py-2.5 hover:bg-white/5 text-left transition-colors"
+                    >
+                      <span className="flex-1 text-[15px] text-white leading-snug">Tampilan grid</span>
+                      {view === "grid" && (
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" className="text-accent shrink-0">
+                          <polyline points="20 6 9 17 4 12" />
+                        </svg>
+                      )}
+                    </button>
+                    <button
+                      onClick={() => {
+                        onView("daftar");
+                        setMenuOpsi(false);
+                      }}
+                      className="w-full flex items-center gap-3 px-4 py-2.5 hover:bg-white/5 text-left transition-colors"
+                    >
+                      <span className="flex-1 text-[15px] text-white leading-snug">Tampilan daftar</span>
+                      {view === "daftar" && (
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" className="text-accent shrink-0">
+                          <polyline points="20 6 9 17 4 12" />
+                        </svg>
+                      )}
+                    </button>
+                  </div>
+                </>
+              )}
+            </div>
+            <button
+              onClick={onCreate}
+              className="w-11 h-11 rounded-full bg-accent text-[var(--vity-on-accent,white)] flex items-center justify-center text-3xl leading-none"
+              aria-label="Buat artefak"
+            >
+              +
             </button>
           </div>
+          {menuKategori && (
+            <>
+              <div className="fixed inset-0 z-10 cursor-default" onClick={() => setMenuKategori(false)} />
+              <div className="absolute left-0 top-14 z-20 w-72 max-w-[calc(100vw-3rem)] bg-card2 rounded-2xl shadow-2xl border border-white/5 overflow-hidden animate-pop-in py-2">
+                {GALERI_NAV.map((g, gi) => (
+                  <div key={gi} className="mb-1 px-2">
+                    {g.section && <div className="px-3 pt-2 pb-1 text-gray-500 text-[13px]">{g.section}</div>}
+                    {g.items.map((it) => (
+                      <button
+                        key={it.key}
+                        onClick={() => {
+                          onFilter(it.key);
+                          setMenuKategori(false);
+                        }}
+                        className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-left text-[15px] text-white hover:bg-white/5 transition-colors"
+                      >
+                        <span className="shrink-0 text-gray-300">{it.icon}</span>
+                        <span className="flex-1">{it.label}</span>
+                        {filter === it.key && (
+                          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" className="text-accent shrink-0">
+                            <polyline points="20 6 9 17 4 12" />
+                          </svg>
+                        )}
+                      </button>
+                    ))}
+                  </div>
+                ))}
+              </div>
+            </>
+          )}
         </div>
         {artifacts.length === 0 ? (
           <div className="flex flex-col items-center justify-center py-24 text-gray-600">
             <span className="mb-4 opacity-70">{J.gridBig}</span>
             <p className="text-[16px]">Belum ada artefak</p>
           </div>
+        ) : view === "daftar" ? (
+          <div className="flex flex-col gap-2">
+            {artefakTerurut.map((a) => (
+              <div key={a.id} onClick={() => alihPilih(a)} className="bg-card rounded-2xl p-3 flex items-center gap-3 cursor-pointer relative">
+                {modePilih && (
+                  <span className={`w-6 h-6 rounded-full border-2 shrink-0 flex items-center justify-center ${terpilih.includes(a.id) ? "bg-accent border-accent text-[var(--vity-on-accent,white)]" : "border-gray-500"}`}>
+                    {terpilih.includes(a.id) && (
+                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12" /></svg>
+                    )}
+                  </span>
+                )}
+                {a.thumb ? (
+                  <img src={a.thumb} alt={a.nama} className="w-12 h-12 object-cover rounded-lg shrink-0" />
+                ) : (
+                  <div className="w-12 h-12 rounded-lg bg-card2 flex items-center justify-center text-2xl shrink-0">{a.emoji}</div>
+                )}
+                <div className="flex-1 min-w-0">
+                  <div className="font-medium truncate">{a.nama}</div>
+                  <div className="text-gray-500 text-[13px]">{a.tipeLabel}</div>
+                </div>
+                {!modePilih && (
+                  <button
+                    onClick={(e) => { e.stopPropagation(); onDelete(a.id); }}
+                    className="text-gray-600 hover:text-danger text-xl px-1"
+                    aria-label="Hapus artefak"
+                  >
+                    ×
+                  </button>
+                )}
+              </div>
+            ))}
+          </div>
         ) : (
           <div className="grid grid-cols-2 lg:grid-cols-3 gap-4">
-            {artifacts.map((a) => (
-              <div key={a.id} className="bg-card rounded-2xl p-5 relative group">
-                <button
-                  onClick={() => onDelete(a.id)}
-                  className="absolute top-3 right-3 text-gray-600 hover:text-danger text-xl opacity-0 group-hover:opacity-100 transition-opacity"
-                  aria-label="Hapus artefak"
-                >
-                  ×
-                </button>
-                <div className="text-3xl mb-3">{a.emoji}</div>
+            {artefakTerurut.map((a) => (
+              <div key={a.id} onClick={() => alihPilih(a)} className="bg-card rounded-2xl p-5 relative group cursor-pointer">
+                {modePilih ? (
+                  <span className={`absolute top-3 left-3 z-10 w-6 h-6 rounded-full border-2 flex items-center justify-center ${terpilih.includes(a.id) ? "bg-accent border-accent text-[var(--vity-on-accent,white)]" : "border-white/70 bg-black/30"}`}>
+                    {terpilih.includes(a.id) && (
+                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12" /></svg>
+                    )}
+                  </span>
+                ) : (
+                  <button
+                    onClick={(e) => { e.stopPropagation(); onDelete(a.id); }}
+                    className="absolute top-3 right-3 text-gray-600 hover:text-danger text-xl opacity-0 group-hover:opacity-100 transition-opacity"
+                    aria-label="Hapus artefak"
+                  >
+                    ×
+                  </button>
+                )}
+                {a.thumb ? (
+                  <img src={a.thumb} alt={a.nama} className="w-full h-28 object-cover rounded-xl mb-3" />
+                ) : (
+                  <div className="text-3xl mb-3">{a.emoji}</div>
+                )}
                 <div className="font-medium truncate">{a.nama}</div>
                 <div className="text-gray-500 text-[13px] mt-1">{a.tipeLabel}</div>
               </div>
@@ -482,6 +877,43 @@ export function GaleriPage({ artifacts, filterLabel, onCreate, onDelete }) {
           </div>
         )}
       </div>
+      {modePilih && (
+        <div className="fixed bottom-24 md:bottom-6 left-1/2 -translate-x-1/2 z-30 flex items-center gap-4 bg-card2 rounded-full shadow-2xl border border-white/10 pl-5 pr-2 py-2">
+          <span className="text-[15px] text-white whitespace-nowrap">{terpilih.length} dipilih</span>
+          <button
+            onClick={hapusTerpilih}
+            disabled={!terpilih.length}
+            className="px-4 py-1.5 rounded-full bg-danger text-white text-[15px] disabled:opacity-40"
+          >
+            Hapus
+          </button>
+          <button onClick={keluarModePilih} className="px-4 py-1.5 rounded-full bg-white/10 text-white text-[15px]">
+            Batal
+          </button>
+        </div>
+      )}
+      {idxGambar !== null && gambarViewer[idxGambar] && (
+        <Lightbox
+          items={gambarViewer}
+          index={idxGambar}
+          onIndex={setIdxGambar}
+          onClose={() => { setIdxGambar(null); setDaftarGambar(null); }}
+          onDelete={() => {
+            const item = gambarViewer[idxGambar];
+            if (!item) return;
+            if (!window.confirm("Hapus gambar ini dari Artefak?")) return;
+            onDelete(item.id);
+          }}
+        />
+      )}
+      {pdfDibuka && (
+        <PdfViewer
+          url={pdfDibuka.url}
+          nama={pdfDibuka.nama}
+          onClose={() => setPdfDibuka(null)}
+          onDelete={pdfDibuka.id ? () => { onDelete(pdfDibuka.id); setPdfDibuka(null); } : undefined}
+        />
+      )}
     </div>
   );
 }
@@ -607,7 +1039,7 @@ export function ArtefakForm({ onSubmit, onBack }) {
               key={t.key}
               onClick={() => setTipe(t.key)}
               className={`flex items-center gap-2 rounded-full px-4 py-2.5 text-[15px] transition-colors ${
-                tipe === t.key ? "bg-accent text-white" : "bg-card2 text-gray-300"
+                tipe === t.key ? "bg-accent text-[var(--vity-on-accent,white)]" : "bg-card2 text-gray-300"
               }`}
             >
               <span>{t.emoji}</span> {t.label}
@@ -617,7 +1049,7 @@ export function ArtefakForm({ onSubmit, onBack }) {
         <button
           disabled={!nama.trim()}
           onClick={() => onSubmit(nama.trim(), tipe)}
-          className="mt-4 w-full bg-accent disabled:opacity-40 text-white rounded-full py-3 font-semibold"
+          className="mt-4 w-full bg-accent disabled:opacity-40 text-[var(--vity-on-accent,white)] rounded-full py-3 font-semibold"
         >
           Buat
         </button>

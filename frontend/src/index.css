@@ -9,9 +9,15 @@ html, body, #root {
 
 body {
   background-color: #171717;
+  /* Halaman tidak boleh geser ke samping: elemen fixed (modal pengaturan)
+     ikut bergeser kalau halaman bisa di-scroll horizontal di HP. */
+  overflow-x: clip;
   color: #fff;
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
   -webkit-font-smoothing: antialiased;
+  /* Halaman seolah aplikasi: mentok di tepi scroll chat jangan sampai
+     menarik/mengangkat seluruh halaman (rubber-band) di HP. */
+  overscroll-behavior: none;
 }
 
 .no-scrollbar::-webkit-scrollbar {
@@ -37,8 +43,8 @@ body {
   animation: pop-in 0.28s cubic-bezier(0.34, 1.56, 0.64, 1);
 }
 
-/* Animasi logo CEPIRIT: kepala bergoyang kanan-kiri, pupil mata bergerak */
-@keyframes cepirit-sway {
+/* Animasi logo VITY: kepala bergoyang kanan-kiri, pupil mata bergerak */
+@keyframes vity-sway {
   from {
     transform: rotate(-7deg);
   }
@@ -46,12 +52,12 @@ body {
     transform: rotate(7deg);
   }
 }
-.cepirit-sway {
-  animation: cepirit-sway 3s ease-in-out infinite alternate;
+.vity-sway {
+  animation: vity-sway 3s ease-in-out infinite alternate;
   transform-box: fill-box;
   transform-origin: 50% 85%;
 }
-@keyframes cepirit-look {
+@keyframes vity-look {
   from {
     transform: translateX(-2.5px);
   }
@@ -59,6 +65,105 @@ body {
     transform: translateX(2.5px);
   }
 }
-.cepirit-look {
-  animation: cepirit-look 2.2s ease-in-out infinite alternate;
+.vity-look {
+  animation: vity-look 2.2s ease-in-out infinite alternate;
+}
+.vity-look-fast {
+  animation-duration: 0.55s;
+}
+
+/* Kedip mata */
+@keyframes vity-blink {
+  0%,
+  92%,
+  100% {
+    transform: scaleY(1);
+  }
+  95% {
+    transform: scaleY(0.08);
+  }
+}
+.vity-blink {
+  animation: vity-blink 4.4s ease-in-out infinite;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+/* Mode "working": avatar lompat-lompat selama progress berjalan */
+@keyframes vity-bounce {
+  0%,
+  100% {
+    transform: translateY(0) scale(1, 1);
+  }
+  30% {
+    transform: translateY(-7px) scale(0.97, 1.03);
+  }
+  55% {
+    transform: translateY(0) scale(1.05, 0.94);
+  }
+  75% {
+    transform: translateY(-3px) scale(0.99, 1.01);
+  }
+}
+.vity-bounce {
+  animation: vity-bounce 0.55s ease-in-out infinite;
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+}
+
+/* Percikan bintang saat working */
+@keyframes vity-spark {
+  0%,
+  100% {
+    opacity: 0.15;
+    transform: scale(0.7);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.15);
+  }
+}
+.vity-spark {
+  animation: vity-spark 0.9s ease-in-out infinite;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.vity-spark-2 {
+  animation-delay: 0.45s;
+}
+
+/* Titik-titik "sedang mengetik" */
+@keyframes typing-dot {
+  0%,
+  60%,
+  100% {
+    transform: translateY(0);
+    opacity: 0.4;
+  }
+  30% {
+    transform: translateY(-4px);
+    opacity: 1;
+  }
+}
+.typing-dot {
+  animation: typing-dot 1.1s ease-in-out infinite;
+}
+.typing-dot-2 {
+  animation-delay: 0.15s;
+}
+.typing-dot-3 {
+  animation-delay: 0.3s;
+}
+
+/* Bilah progress tak tentu (saat menyimpan / mengirim) */
+@keyframes progress-slide {
+  0% {
+    transform: translateX(-110%);
+  }
+  100% {
+    transform: translateX(320%);
+  }
+}
+.progress-slide {
+  animation: progress-slide 1.1s ease-in-out infinite;
 }
