@@ -1,7 +1,7 @@
 from fastapi import APIRouter, Depends
 
 from app.api.deps import require_api_key
-from app.db import memory as store
+from app.db import chat_store as store
 from app.schemas.chat import ChatMessage, ChatRequest, ChatResponse, HistoryResponse
 from app.services.llm import generate_reply
 

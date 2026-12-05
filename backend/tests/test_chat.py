@@ -1,7 +1,12 @@
+import os
+
+# Pakai SQLite lokal untuk test (sebelum app diimpor & engine dibuat)
+os.environ.setdefault("DATABASE_URL", "sqlite:///./test_avatar.db")
+
 from fastapi.testclient import TestClient
 
 from app.core.config import settings
-from app.db import memory as store
+from app.db import chat_store as store
 from app.main import app
 
 client = TestClient(app)
