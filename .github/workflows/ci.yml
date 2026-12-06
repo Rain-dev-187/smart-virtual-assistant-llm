@@ -29,7 +29,11 @@ jobs:
           cache: pip
           cache-dependency-path: backend/requirements.txt
       - name: Install dependencies
-        run: | python -m pip install --upgrade pip pip install -r requirements.txt pip install pytest httpx ruff       - name: Lint (pemeriksaan dasar)
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+          pip install pytest httpx ruff
+      - name: Lint (pemeriksaan dasar)
         run: ruff check --select E9,F63,F7,F82 app tests
       - name: Run tests
         run: pytest tests/ -v
@@ -66,8 +70,16 @@ jobs:
           node-version: "20"
       - name: Build frontend
         working-directory: frontend
-        run: | npm ci npm run build       - name: Susun paket rilis
-        run: | mkdir -p rilis/frontend rilis/backend cp -r frontend/dist/* rilis/frontend/ cp -r backend/app backend/requirements.txt rilis/backend/ cp .env.example rilis/ 2>/dev/null || true       - name: Upload paket rilis
+        run: |
+          npm ci
+          npm run build
+      - name: Susun paket rilis
+        run: |
+          mkdir -p rilis/frontend rilis/backend
+          cp -r frontend/dist/* rilis/frontend/
+          cp -r backend/app backend/requirements.txt rilis/backend/
+          cp .env.example rilis/ 2>/dev/null || true
+      - name: Upload paket rilis
         uses: actions/upload-artifact@v4
         with:
           name: vity-rilis-${{ github.sha }}
