@@ -12,6 +12,9 @@ class Settings(BaseSettings):
     # dan folder dokumen (kosong = rag/dokumen di akar repo).
     gemini_api_key: str = ""
     rag_docs_dir: str = ""
+    # Pencarian web (#38): kunci API Tavily (kosong = pencarian web
+    # belum aktif, endpoint menjawab mode "search-not-active").
+    search_api_key: str = ""
     # Google Calendar / OAuth 2.0 (kosong = integrasi kalender belum aktif)
     google_client_id: str = ""
     google_client_secret: str = ""

@@ -3,6 +3,8 @@ import { VityAvatar, I, Lightbox, PdfViewer } from "./ui";
 import { getDisplayName, teksSapaan } from "../lib/avatar";
 import { simpanBlobUrl, ambilBlobUrl, urlFileLampiranAsync } from "../lib/lampiran";
 import { simpanFile } from "../lib/fileStore";
+import { ambilStatusDokumen, unggahDokumen, tanyaDokumen } from "../lib/rag";
+import { cariWeb, urlWebAman } from "../lib/search";
 
 /* Sapaan awal: asisten memperkenalkan diri — bukan lagi contoh obrolan
    soal harga LLM. Nama mengikuti "Edit nama" di profil. */
@@ -186,6 +188,83 @@ export default function ChatScreen({ onOpenDrawer, onOpenMenu, onToggleChatSide,
     if (idx >= 0) setIdxGambar(idx);
   };
 
+  /* ---------- Tanya dokumen (RAG, issue #25) ----------
+     Pilihan paling sederhana dan jelas: chip toggle "Tanya dokumen" di
+     atas kolom ketik. Mati = chat biasa ke /api/chat; menyala = pertanyaan
+     dikirim ke /api/rag/query dan jawaban tampil beserta sumbernya.
+     Tombol buku di samping tombol + mengunggah dokumen (.txt/.md/.pdf)
+     ke /api/rag/upload; setelah unggah berhasil mode dokumen otomatis
+     menyala, jadi pengguna langsung bisa bertanya isi dokumennya. */
+  const [modeDokumen, setModeDokumen] = useState(false);
+  /* Mode Cari web (Tavily, issue #38): chip toggle di samping chip
+     Tanya dokumen. Keduanya saling eksklusif — menyalakan satu
+     mematikan yang lain, supaya jelas pertanyaan dijawab dari mana. */
+  const [modeWeb, setModeWeb] = useState(false);
+
+  // Menyalakan/mematikan mode Tanya dokumen; menyalakannya mematikan
+  // mode Cari web (saling eksklusif).
+  const alihModeDokumen = () => {
+    setModeDokumen((v) => !v);
+    setModeWeb(false);
+  };
+
+  // Menyalakan/mematikan mode Cari web; menyalakannya mematikan mode
+  // Tanya dokumen (saling eksklusif).
+  const alihModeWeb = () => {
+    setModeWeb((v) => !v);
+    setModeDokumen(false);
+  };
+  const [statusDokumen, setStatusDokumen] = useState(null); // dari GET /api/rag/status
+  const [unggahDokumenProses, setUnggahDokumenProses] = useState(null); // nama berkas yang sedang diunggah/diindeks
+  const dokumenInputRef = useRef(null);
+
+  /* Muat status dokumen sekali saat layar dibuka, supaya chip bisa
+     menampilkan jumlah dokumen termuat. Backend mati = diam saja
+     (chip tetap tampil tanpa angka), chat biasa tidak terganggu. */
+  useEffect(() => {
+    let aktif = true;
+    ambilStatusDokumen()
+      .then((s) => { if (aktif) setStatusDokumen(s); })
+      .catch(() => {});
+    return () => { aktif = false; };
+  }, []);
+
+  /* Unggah satu dokumen untuk RAG. PDF hasil pindai di-OCR backend dan
+     bisa puluhan detik, jadi selama menunggu tampilkan indikator
+     memproses (chip berputar di atas kolom ketik) — UI tidak terlihat
+     macet dan pengguna masih bisa mengetik. */
+  const pilihDokumenRag = async (e) => {
+    const file = (e.target.files || [])[0];
+    e.target.value = "";
+    if (!file || unggahDokumenProses) return;
+    setUnggahDokumenProses(file.name);
+    try {
+      const status = await unggahDokumen(file);
+      setStatusDokumen(status);
+      setModeDokumen(true);
+      setModeWeb(false);
+      setMessages((m) => [
+        ...m,
+        {
+          role: "asisten",
+          text: `Dokumen "${file.name}" sudah terindeks. Sekarang ada ${status.jumlah_dokumen} dokumen (${status.jumlah_potongan} potongan) yang bisa ditanyakan — mode Tanya dokumen menyala, silakan tanya isinya.`,
+          waktu: Date.now(),
+        },
+      ]);
+    } catch (err) {
+      setMessages((m) => [
+        ...m,
+        {
+          role: "asisten",
+          text: `Gagal mengunggah dokumen "${file.name}": ${err && err.message ? err.message : "backend tidak terjangkau. Pastikan backend jalan, lalu coba lagi."}`,
+          waktu: Date.now(),
+        },
+      ]);
+    } finally {
+      setUnggahDokumenProses(null);
+    }
+  };
+
   const send = async () => {
     const text = draft.trim();
     const lampiran = lampiranSiap;
@@ -220,27 +299,66 @@ export default function ChatScreen({ onOpenDrawer, onOpenMenu, onToggleChatSide,
     /* Selama progress berjalan avatar beranimasi "working" + indikator mengetik */
     setSending(true);
     try {
-      const headers = { "Content-Type": "application/json" };
-      if (API_KEY) headers["X-API-Key"] = API_KEY;
-      const res = await fetch(`${API_URL}/api/chat`, {
-        method: "POST",
-        headers,
-        body: JSON.stringify({ message: text, session_id: sessionId }),
-      });
-      if (!res.ok) {
-        throw new Error(res.status === 401 ? "unauthorized" : `http-${res.status}`);
+      if (modeWeb) {
+        /* Mode Cari web: pertanyaan dijawab dari hasil pencarian web
+           (Tavily) lewat /api/search/query; sumbernya ikut disimpan di
+           pesan agar tampil sebagai tautan di bawah jawaban. Bila
+           SEARCH_API_KEY backend belum diisi, backend menjawab mode
+           "search-not-active" dan UI menampilkan petunjuknya. */
+        const data = await cariWeb(text);
+        setMessages((m) => [
+          ...m,
+          {
+            role: "asisten",
+            text:
+              data.mode === "search-not-active"
+                ? "Pencarian web belum aktif. Isi SEARCH_API_KEY di backend/.env (kunci API Tavily dari tavily.com), lalu restart backend."
+                : data.answer || "(backend tidak mengembalikan jawaban)",
+            waktu: Date.now(),
+            sumberWeb: data.mode === "search-not-active" ? [] : data.sources || [],
+          },
+        ]);
+      } else if (modeDokumen) {
+        /* Mode Tanya dokumen: pertanyaan dijawab dari dokumen termuat
+           lewat /api/rag/query; sumbernya ikut disimpan di pesan agar
+           tampil di bawah jawaban dan bisa dilacak. */
+        const data = await tanyaDokumen(text);
+        setMessages((m) => [
+          ...m,
+          {
+            role: "asisten",
+            text: data.jawaban || "(backend tidak mengembalikan jawaban)",
+            waktu: Date.now(),
+            sumberDokumen: data.sumber || [],
+          },
+        ]);
+      } else {
+        const headers = { "Content-Type": "application/json" };
+        if (API_KEY) headers["X-API-Key"] = API_KEY;
+        const res = await fetch(`${API_URL}/api/chat`, {
+          method: "POST",
+          headers,
+          body: JSON.stringify({ message: text, session_id: sessionId }),
+        });
+        if (!res.ok) {
+          throw new Error(res.status === 401 ? "unauthorized" : `http-${res.status}`);
+        }
+        const data = await res.json();
+        if (data.session_id) onSessionIdChange(data.session_id);
+        setMessages((m) => [
+          ...m,
+          { role: "asisten", text: data.reply || "(backend tidak mengembalikan balasan)", waktu: Date.now() },
+        ]);
       }
-      const data = await res.json();
-      if (data.session_id) onSessionIdChange(data.session_id);
-      setMessages((m) => [
-        ...m,
-        { role: "asisten", text: data.reply || "(backend tidak mengembalikan balasan)", waktu: Date.now() },
-      ]);
     } catch (err) {
       const errText =
         err && err.message === "unauthorized"
           ? "Gagal: API key ditolak backend (401). Cek VITE_API_KEY di .env frontend, lalu refresh halaman."
-          : "Gagal menghubungi backend. Pastikan backend jalan (uvicorn app.main:app --reload --port 8000), lalu kirim ulang pesanmu.";
+          : modeWeb && err && err.message && !/failed to fetch|networkerror/i.test(err.message)
+            ? `Gagal mencari di web: ${err.message}`
+            : modeDokumen && err && err.message && !/failed to fetch|networkerror/i.test(err.message)
+              ? `Gagal bertanya ke dokumen: ${err.message}`
+              : "Gagal menghubungi backend. Pastikan backend jalan (uvicorn app.main:app --reload --port 8000), lalu kirim ulang pesanmu.";
       setMessages((m) => [...m, { role: "asisten", text: errText, waktu: Date.now() }]);
     } finally {
       setSending(false);
@@ -554,6 +672,41 @@ export default function ChatScreen({ onOpenDrawer, onOpenMenu, onToggleChatSide,
                     className="relative bg-card text-white rounded-3xl rounded-bl-lg px-5 py-4 max-w-[92%] text-[17px] whitespace-pre-wrap leading-relaxed select-none cursor-pointer"
                   >
                     {m.text}
+                    {/* Sumber jawaban RAG: nama berkas + skor relevansi,
+                        supaya jawaban bisa dilacak ke dokumennya. */}
+                    {m.sumberDokumen && m.sumberDokumen.length > 0 && (
+                      <div className="mt-3 pt-2.5 border-t border-white/10 text-[13px] text-gray-400">
+                        <div className="font-medium text-gray-300 mb-1">Sumber dokumen:</div>
+                        {m.sumberDokumen.map((s, i) => (
+                          <div key={i} className="truncate">
+                            {i + 1}. {s.sumber} (skor {Number(s.skor).toFixed(3)})
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                    {/* Sumber jawaban web: judul sebagai tautan + alamatnya,
+                        supaya jawaban bisa dilacak ke halaman asalnya. Hanya
+                        alamat http/https yang dirender sebagai tautan. */}
+                    {m.sumberWeb && m.sumberWeb.length > 0 && (
+                      <div className="mt-3 pt-2.5 border-t border-white/10 text-[13px] text-gray-400">
+                        <div className="font-medium text-gray-300 mb-1">Sumber web:</div>
+                        {m.sumberWeb.map((s, i) => (
+                          <div key={i} className="mb-1.5">
+                            <div className="truncate">
+                              {i + 1}.{" "}
+                              {urlWebAman(s.url) ? (
+                                <a href={s.url} target="_blank" rel="noopener noreferrer" className="text-gray-200 underline decoration-white/30 underline-offset-2 hover:decoration-white">
+                                  {s.title || s.url}
+                                </a>
+                              ) : (
+                                <span>{s.title || s.url}</span>
+                              )}
+                            </div>
+                            <div className="truncate text-[12px] text-gray-500">{s.url}</div>
+                          </div>
+                        ))}
+                      </div>
+                    )}
                     {m.reaction && (
                       <button
                         onClick={() => hapusReaksi(idx)}
@@ -738,6 +891,41 @@ export default function ChatScreen({ onOpenDrawer, onOpenMenu, onToggleChatSide,
             ))}
           </div>
         )}
+        {/* Chip mode Tanya dokumen + status dokumen termuat, dan indikator
+            saat dokumen sedang diunggah/diindeks (OCR PDF pindai bisa lama). */}
+        <div className="flex items-center gap-2 mx-1 pb-2 flex-wrap">
+          <button
+            onClick={alihModeDokumen}
+            aria-pressed={modeDokumen}
+            title="Bertanya berdasarkan dokumen yang termuat"
+            className={`flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[13px] border transition-colors ${modeDokumen ? "bg-accent text-[var(--vity-on-accent,white)] border-transparent" : "bg-card2 text-gray-300 border-white/10 hover:bg-white/10"}`}
+          >
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20" /><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z" /></svg>
+            Tanya dokumen{statusDokumen ? ` (${statusDokumen.jumlah_dokumen})` : ""}
+          </button>
+          {/* Chip mode Cari web (Tavily): saling eksklusif dengan chip
+              Tanya dokumen — menyalakan satu mematikan yang lain. */}
+          <button
+            onClick={alihModeWeb}
+            aria-pressed={modeWeb}
+            title="Bertanya berdasarkan hasil pencarian web"
+            className={`flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[13px] border transition-colors ${modeWeb ? "bg-accent text-[var(--vity-on-accent,white)] border-transparent" : "bg-card2 text-gray-300 border-white/10 hover:bg-white/10"}`}
+          >
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10" /><path d="M2 12h20" /><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z" /></svg>
+            Cari web
+          </button>
+          {statusDokumen && statusDokumen.dokumen.length > 0 && (
+            <span className="text-[12px] text-gray-500 truncate max-w-[55%]">
+              {statusDokumen.dokumen.join(", ")}
+            </span>
+          )}
+          {unggahDokumenProses && (
+            <span className="flex items-center gap-2 text-[13px] text-gray-300">
+              <span className="w-3.5 h-3.5 rounded-full border-2 border-white/20 border-t-white animate-spin inline-block" />
+              Mengunggah &amp; mengindeks {unggahDokumenProses}… PDF hasil pindai bisa memakan waktu.
+            </span>
+          )}
+        </div>
         <div className="flex items-center gap-2 bg-card md:bg-transparent md:border md:border-white/15 rounded-full pl-2 pr-2 py-2">
           <button
             onClick={() => fileInputRef.current?.click()}
@@ -747,11 +935,23 @@ export default function ChatScreen({ onOpenDrawer, onOpenMenu, onToggleChatSide,
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"><line x1="12" y1="5" x2="12" y2="19" /><line x1="5" y1="12" x2="19" y2="12" /></svg>
           </button>
           <input ref={fileInputRef} type="file" multiple className="hidden" onChange={pilihFile} />
+          {/* Tombol unggah dokumen RAG: beda dari tombol + (lampiran chat) —
+              berkas ini dikirim ke backend untuk diindeks dan ditanyakan. */}
+          <button
+            onClick={() => dokumenInputRef.current?.click()}
+            disabled={!!unggahDokumenProses}
+            className="w-9 h-9 rounded-full hover:bg-white/10 flex items-center justify-center text-gray-300 shrink-0 disabled:opacity-50"
+            aria-label="Unggah dokumen untuk ditanyakan"
+            title="Unggah dokumen (.txt, .md, .pdf) untuk ditanyakan"
+          >
+            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20" /><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z" /></svg>
+          </button>
+          <input ref={dokumenInputRef} type="file" accept=".txt,.md,.pdf" className="hidden" onChange={pilihDokumenRag} />
           <input
             value={draft}
             onChange={(e) => setDraft(e.target.value)}
             onKeyDown={(e) => e.key === "Enter" && send()}
-            placeholder="Mau aku bantu yang mana?"
+            placeholder={modeWeb ? "Cari di web…" : modeDokumen ? "Tanya isi dokumen…" : "Mau aku bantu yang mana?"}
             className="flex-1 bg-transparent outline-none text-[16px] placeholder-gray-500 text-white"
           />
           <button

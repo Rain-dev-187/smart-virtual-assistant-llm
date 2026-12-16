@@ -209,3 +209,48 @@ def test_unggah_nama_berkas_path_traversal(siapkan_folder_dokumen):
     assert r.status_code == 200
     assert (siapkan_folder_dokumen / "jahat.txt").exists()
     assert not (siapkan_folder_dokumen.parent / "jahat.txt").exists()
+
+
+# Tes: hybrid menggabungkan TF-IDF dan embedding (embedding di-mock
+# dengan vektor sederhana berbasis kata kunci agar tanpa jaringan).
+def test_hybrid_menggabungkan_tfidf_dan_embedding(monkeypatch):
+    def embedding_palsu(teks, jenis_tugas, api_key):
+        # Vektor 3 dimensi: iuran, teknologi, lain-lain.
+        rendah = teks.lower()
+        return [
+            1.0 if "iuran" in rendah or "kas" in rendah else 0.0,
+            1.0 if "fastapi" in rendah or "teknologi" in rendah else 0.0,
+            0.1,
+        ]
+
+    monkeypatch.setattr(rag_service, "_embedding_gemini", embedding_palsu)
+    potongan = [
+        rag_service.Potongan("a.txt", "Iuran kas warga dibayar tiap bulan."),
+        rag_service.Potongan("b.txt", "Backend memakai teknologi FastAPI."),
+        rag_service.Potongan("c.txt", "Jadwal ronda malam bergiliran."),
+    ]
+    indeks = rag_service.IndeksHybrid(potongan, "kunci-uji")
+    hasil = indeks.cari("berapa iuran kas warga?", top_k=2)
+    assert hasil[0][0].sumber == "a.txt"
+    # Skor gabungan RRF selalu positif dan menurun.
+    assert hasil[0][1] > 0
+    if len(hasil) > 1:
+        assert hasil[0][1] >= hasil[1][1]
+
+
+# Tes: hybrid tetap menjawab dari TF-IDF bila embedding gagal saat tanya.
+def test_hybrid_tetap_jalan_saat_embedding_gagal(monkeypatch):
+    def embedding_gagal(teks, jenis_tugas, api_key):
+        raise rag_service.urllib.error.URLError("jaringan mati")
+
+    monkeypatch.setattr(
+        rag_service, "_embedding_gemini", lambda t, j, k: [1.0, 0.0]
+    )
+    potongan = [
+        rag_service.Potongan("a.txt", "Iuran kas warga dibayar tiap bulan."),
+        rag_service.Potongan("b.txt", "Jadwal ronda malam bergiliran."),
+    ]
+    indeks = rag_service.IndeksHybrid(potongan, "kunci-uji")
+    monkeypatch.setattr(rag_service, "_embedding_gemini", embedding_gagal)
+    hasil = indeks.cari("iuran kas warga", top_k=1)
+    assert hasil and hasil[0][0].sumber == "a.txt"

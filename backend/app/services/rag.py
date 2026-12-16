@@ -6,9 +6,10 @@ Adaptasi dari prototipe rag/Rag_Pipeline.py ke dalam backend:
 - Teks dipotong (chunking) 600 karakter dengan overlap 100.
 - Pencarian bawaan TF-IDF lokal murni Python (tanpa kunci API, tanpa
   numpy), sehingga backend tetap ringan di laptop tanpa Docker.
-- Bila GEMINI_API_KEY terisi, pencarian memakai embedding Gemini
-  (semantik) dengan ambang skor minimum; bila API gagal, otomatis
-  kembali ke TF-IDF lokal.
+- Bila GEMINI_API_KEY terisi, pencarian hybrid: TF-IDF lokal dan
+  embedding Gemini (semantik) jalan bersamaan, hasilnya digabung
+  dengan Reciprocal Rank Fusion (RRF). Bila API gagal, otomatis
+  kembali ke TF-IDF lokal saja.
 - Jawaban disusun model bahasa yang sudah ada (services/llm.py) dari
   potongan konteks + nama sumbernya. Bila LLM belum terkonfigurasi
   (mode stub) atau gagal, yang dikembalikan potongan konteks dan
@@ -257,6 +258,54 @@ class IndeksEmbedding:
         return relevan[:top_k]
 
 
+# Konstanta RRF standar; peringkat teratas berbobot paling besar,
+# peringkat bawah tetap menyumbang sedikit.
+KONSTANTA_RRF = 60
+
+
+class IndeksHybrid:
+    """Pencarian hybrid TF-IDF + embedding Gemini, digabung via RRF.
+
+    TF-IDF menangkap kata persis (nama, kode, angka), embedding
+    menangkap makna. RRF menggabungkan peringkat dari kedua metode
+    tanpa perlu menyamakan skala skornya yang berbeda.
+    """
+
+    # Membangun kedua indeks dari potongan yang sama.
+    def __init__(self, potongan: list[Potongan], api_key: str) -> None:
+        self.potongan = potongan
+        self.indeks_tfidf = IndeksTFIDF(potongan)
+        self.indeks_embedding = IndeksEmbedding(potongan, api_key)
+
+    # Mencari dari kedua metode lalu menggabungkan peringkatnya:
+    # skor akhir = jumlah 1/(60 + peringkat) dari tiap metode.
+    # Kandidat diambil lebih banyak dari top_k agar potongan yang
+    # kuat di satu metode tidak hilang sebelum digabung. Bila
+    # embedding gagal saat pertanyaan, hasil TF-IDF tetap dipakai.
+    def cari(self, pertanyaan: str, top_k: int = 3) -> list[tuple[Potongan, float]]:
+        kandidat = max(top_k * 3, 10)
+        hasil_tfidf = self.indeks_tfidf.cari(pertanyaan, top_k=kandidat)
+        try:
+            hasil_embedding = self.indeks_embedding.cari(
+                pertanyaan, top_k=kandidat
+            )
+        except (urllib.error.URLError, KeyError, ValueError):
+            hasil_embedding = []
+        skor_gabungan: dict[int, float] = {}
+        for hasil in (hasil_tfidf, hasil_embedding):
+            for peringkat, (potongan, _skor) in enumerate(hasil, start=1):
+                kunci = id(potongan)
+                skor_gabungan[kunci] = skor_gabungan.get(kunci, 0.0) + 1.0 / (
+                    KONSTANTA_RRF + peringkat
+                )
+        # Peta id ke potongan agar hasil gabungan bisa disusun ulang.
+        peta = {id(p): p for p in self.potongan}
+        terurut = sorted(
+            skor_gabungan.items(), key=lambda pasangan: pasangan[1], reverse=True
+        )
+        return [(peta[kunci], skor) for kunci, skor in terurut[:top_k]]
+
+
 # Menentukan folder dokumen: RAG_DOCS_DIR di .env bila diisi, selain itu
 # folder rag/dokumen di akar repo (dua tingkat di atas backend/).
 def folder_dokumen() -> Path:
@@ -294,13 +343,13 @@ class LayananRAG:
         self.indeks, self.mode_pencarian = self._buat_indeks(potongan)
         return self.status()
 
-    # Memilih indeks embedding bila GEMINI_API_KEY ada; kegagalan API
+    # Memilih indeks hybrid bila GEMINI_API_KEY ada; kegagalan API
     # tidak boleh menjatuhkan backend, jadi kembali ke TF-IDF lokal.
     def _buat_indeks(self, potongan: list[Potongan]):
         api_key = (settings.gemini_api_key or os.getenv("GEMINI_API_KEY", "")).strip()
         if api_key and potongan:
             try:
-                return IndeksEmbedding(potongan, api_key), "dense (gemini-embedding-001)"
+                return IndeksHybrid(potongan, api_key), "hybrid (tfidf + gemini-embedding-001)"
             except (urllib.error.URLError, KeyError, ValueError):
                 pass
         return IndeksTFIDF(potongan), "tfidf (lokal offline)"
