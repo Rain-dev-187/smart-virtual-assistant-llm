@@ -1,0 +1,13 @@
+Ringkasan Proyek VITY
+
+VITY, yang sebelumnya bernama CEPIRIT, adalah proyek asisten virtual cerdas berskala kecil untuk mahasiswa Sistem Informasi. VITY meniru konsep asisten AI pribadi: pengguna dapat mengobrol, riwayat percakapan tersimpan, dan asisten dapat memakai alat bantu seperti kalender dan penyimpanan berkas.
+
+Tim VITY terdiri dari lima orang. Jilan adalah project manager. Mio adalah pengembang backend. Dzikri adalah pengembang frontend. Keysha adalah analis sistem. Eka Febryanto adalah quality assurance atau QA.
+
+Teknologi VITY memakai FastAPI untuk backend Python dan React dengan Vite serta Tailwind untuk frontend. Basis datanya PostgreSQL dengan pgvector yang diakses melalui SQLAlchemy, sedangkan SQLite dipakai sebagai pengganti untuk demo tanpa Docker di laptop. Backend dijalankan dengan venv dan uvicorn karena laptop Mio tidak memakai Docker.
+
+Fitur VITY yang sudah ada antara lain percakapan dengan model bahasa, riwayat chat yang persisten di PostgreSQL, akun pengguna dengan kode OTP, integrasi Google Calendar, dan unggah berkas ke Google Drive. Model bahasa diakses melalui pengaturan berkas .env sehingga penyedia model dapat diganti tanpa mengubah kode. Mercury API hanya tersedia sampai 28 Desember 2026, sehingga pengganti jangka panjangnya adalah model lokal melalui LM Studio di laptop Mio.
+
+Pekerjaan VITY yang masih terbuka adalah RAG untuk membaca dokumen, pencarian web, dan perenderan markdown di antarmuka chat. RAG atau Retrieval-Augmented Generation bekerja dengan memotong dokumen menjadi potongan kecil, mencari potongan yang paling relevan dengan pertanyaan, lalu menyerahkan potongan itu sebagai konteks kepada model bahasa agar jawabannya berdasarkan dokumen. VITY juga direncanakan memakai MCP setelah RAG selesai, agar asisten dapat menyambung ke banyak layanan lewat satu cara yang seragam. LiteLLM dapat dipakai sebagai router AI untuk mengatur model yang menjawab dan menyediakan cadangan otomatis antarpenyedia, misalnya dari Mercury ke LM Studio.
+
+VITY dipilih sebagai kendaraan seminar proposal, tugas akhir, dan skripsi Mio. Potongan individu Mio adalah backend, RAG, evaluasi kualitas potongan dokumen dan jawaban, serta migrasi model bahasa ke model lokal.
