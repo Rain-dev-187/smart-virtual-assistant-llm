@@ -8,6 +8,10 @@ class Settings(BaseSettings):
     llm_base_url: str = ""
     llm_model: str = ""
     api_key: str = ""  # kosong = auth mati (mode dev)
+    # RAG (#25): kunci embedding Gemini opsional (kosong = TF-IDF lokal)
+    # dan folder dokumen (kosong = rag/dokumen di akar repo).
+    gemini_api_key: str = ""
+    rag_docs_dir: str = ""
     # Google Calendar / OAuth 2.0 (kosong = integrasi kalender belum aktif)
     google_client_id: str = ""
     google_client_secret: str = ""

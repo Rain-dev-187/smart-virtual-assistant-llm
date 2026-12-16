@@ -1,7 +1,7 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.api.routes import auth, avatar, calendar, chat, health, share
+from app.api.routes import auth, avatar, calendar, chat, health, rag, share
 from app.db.session import engine
 
 # Diimpor supaya tabel chat, kalender, dan auth ikut terdaftar di Base yang sama dengan avatar.
@@ -28,6 +28,7 @@ app.include_router(chat.router, prefix="/api")
 app.include_router(avatar.router, prefix="/api")
 app.include_router(share.router, prefix="/api")
 app.include_router(calendar.router, prefix="/api")
+app.include_router(rag.router, prefix="/api")
 
 
 # Endpoint akar: penanda service VITY berjalan.
