@@ -45,6 +45,16 @@ AMBANG_TEKS_PDF = 20
 # Resolusi render halaman untuk OCR; 200 dpi cukup terbaca dan ringan.
 DPI_OCR = 200
 
+# Pertanyaan yang merujuk dokumen yang baru diunggah ("isi dokumen ini
+# apa saja", "ringkas file ini"). Kata-katanya terlalu umum untuk
+# pencarian TF-IDF/embedding, jadi konteksnya diambil dari awal
+# dokumen terakhir yang diunggah, bukan hasil pencarian kata.
+POLA_RUJUKAN_DOKUMEN = re.compile(
+    r"\b(dokumen|file|berkas|laporan) ini\b|\bisi (dokumen|file|berkas)\b"
+    r"|\bringkas(an)? (dokumen|file|berkas|laporan)\b",
+    re.IGNORECASE,
+)
+
 pencatat = logging.getLogger(__name__)
 
 # Mesin OCR dibuat sekali dan dipakai ulang (memuat modelnya berat).
@@ -324,6 +334,9 @@ class LayananRAG:
         self.indeks = None
         self.mode_pencarian = "belum-dimuat"
         self.nama_dokumen: list[str] = []
+        # Nama dokumen terakhir yang diunggah pengguna; dipakai untuk
+        # menjawab pertanyaan "isi dokumen ini apa saja".
+        self.dokumen_terakhir: str | None = None
 
     # Membaca ulang seluruh dokumen di folder dan membangun indeks baru;
     # embedding Gemini dipakai bila kuncinya ada, selain itu TF-IDF.
@@ -378,6 +391,7 @@ class LayananRAG:
         folder = folder_dokumen()
         folder.mkdir(parents=True, exist_ok=True)
         (folder / nama_aman).write_bytes(data)
+        self.dokumen_terakhir = nama_aman
         return self.muat_ulang()
 
     # Menyusun prompt berisi konteks hasil pencarian dan pertanyaan,
@@ -389,21 +403,45 @@ class LayananRAG:
             f"[Sumber: {potongan.sumber} | Skor: {skor:.3f}]\n{potongan.teks}"
             for potongan, skor in hasil
         )
+        daftar = ", ".join(self.nama_dokumen) or "(tidak ada)"
         return (
             "Jawab pertanyaan berikut hanya berdasarkan konteks dokumen di bawah ini. "
-            "Sertakan nama sumber dokumen jika relevan. Jika jawabannya tidak tersedia "
-            "di konteks, katakan dengan jujur bahwa informasi tidak ditemukan.\n\n"
+            "Dilarang memakai pengetahuan di luar konteks dan dilarang mengarang nama "
+            "dokumen, topik, atau isi yang tidak tertulis di konteks. Sertakan nama "
+            "sumber dokumen jika relevan. Jika jawabannya tidak tersedia di konteks "
+            "atau konteksnya tidak berhubungan dengan pertanyaan, katakan dengan jujur "
+            "bahwa informasi tidak ditemukan di dokumen yang tersedia.\n\n"
+            f"DOKUMEN TERSEDIA: {daftar}\n\n"
             f"KONTEKS:\n{blok_konteks}\n\n"
             f"PERTANYAAN: {pertanyaan}\n"
             "JAWABAN:"
         )
 
+    # Mengambil potongan-potongan awal dokumen terakhir yang diunggah,
+    # untuk pertanyaan rujukan seperti "isi dokumen ini apa saja" yang
+    # kata kuncinya terlalu umum untuk pencarian. Skornya 1.0 karena
+    # potongan ini memang yang dimaksud pengguna.
+    def _potongan_dokumen_terakhir(self, top_k: int) -> list[tuple[Potongan, float]]:
+        if not self.dokumen_terakhir:
+            return []
+        awal = [p for p in self.potongan if p.sumber == self.dokumen_terakhir]
+        return [(potongan, 1.0) for potongan in awal[:top_k]]
+
     # Menjawab pertanyaan dari dokumen: cari potongan relevan, lalu minta
     # LLM menyusun jawaban; tanpa LLM, kembalikan konteksnya apa adanya.
+    # Pertanyaan yang merujuk dokumen yang baru diunggah dijawab dari
+    # awal dokumen itu, bukan dari hasil pencarian kata yang umum.
     def jawab(self, pertanyaan: str, top_k: int = 3) -> dict:
         if self.indeks is None:
             self.muat_ulang()
         hasil = self.indeks.cari(pertanyaan, top_k=top_k)
+        if POLA_RUJUKAN_DOKUMEN.search(pertanyaan):
+            awal = self._potongan_dokumen_terakhir(top_k)
+            if awal:
+                sudah_ada = {id(potongan) for potongan, _ in awal}
+                hasil = awal + [
+                    pasangan for pasangan in hasil if id(pasangan[0]) not in sudah_ada
+                ]
         sumber = [
             {"sumber": potongan.sumber, "skor": round(skor, 3), "teks": potongan.teks}
             for potongan, skor in hasil

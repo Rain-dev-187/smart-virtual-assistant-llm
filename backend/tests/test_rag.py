@@ -254,3 +254,29 @@ def test_hybrid_tetap_jalan_saat_embedding_gagal(monkeypatch):
     monkeypatch.setattr(rag_service, "_embedding_gemini", embedding_gagal)
     hasil = indeks.cari("iuran kas warga", top_k=1)
     assert hasil and hasil[0][0].sumber == "a.txt"
+
+
+# Tes: setelah unggah, pertanyaan rujukan "isi dokumen ini apa saja"
+# dijawab dari dokumen yang baru diunggah, bukan dokumen lama
+# (temuan uji 17 Des 2026: jawabannya malah soal dokumen lain).
+def test_isi_dokumen_ini_dari_unggahan_terakhir(monkeypatch):
+    monkeypatch.setattr(
+        rag_service.llm, "generate_reply", lambda pesan: ("stub", "stub")
+    )
+    r = client.post(
+        "/api/rag/upload",
+        files={
+            "file": (
+                "laporan-kopi.txt",
+                b"Laporan Perencanaan SDM Kopi Keranjang: supply 3 karyawan, "
+                b"demand 4 karyawan, gap 1 Barista dan Kasir.",
+            )
+        },
+    )
+    assert r.status_code == 200
+    r2 = client.post(
+        "/api/rag/query", json={"pertanyaan": "isi dokumen ini apa saja"}
+    )
+    isi = r2.json()
+    assert isi["sumber"][0]["sumber"] == "laporan-kopi.txt"
+    assert "Kopi Keranjang" in isi["jawaban"]

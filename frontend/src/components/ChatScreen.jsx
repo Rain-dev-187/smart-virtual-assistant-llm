@@ -2,7 +2,8 @@ import React, { useState, useRef, useEffect } from "react";
 import { VityAvatar, I, Lightbox, PdfViewer } from "./ui";
 import { getDisplayName, teksSapaan } from "../lib/avatar";
 import { simpanBlobUrl, ambilBlobUrl, urlFileLampiranAsync } from "../lib/lampiran";
-import { simpanFile } from "../lib/fileStore";
+import { simpanFile, ambilFile } from "../lib/fileStore";
+import { renderMarkdown } from "../lib/markdown";
 import { ambilStatusDokumen, unggahDokumen, tanyaDokumen } from "../lib/rag";
 import { cariWeb, urlWebAman } from "../lib/search";
 
@@ -294,12 +295,50 @@ export default function ChatScreen({ onOpenDrawer, onOpenMenu, onToggleChatSide,
     }
     setMessages((m) => [...m, ...pesanBaru]);
     for (const l of lampiran) onAddArtefak(l.nama, l.tipe, l.dataUrl, ambilBlobUrl(l.id), l.id);
-    /* Cuma lampiran tanpa teks: tidak ada yang ditanyakan ke backend. */
-    if (!text) return;
+    /* Lampiran dokumen (.pdf/.txt/.md) diunggah ke RAG dulu supaya
+       isinya benar-benar bisa ditanyakan. Sebelumnya lampiran tombol +
+       hanya jadi kartu artefak dan tidak pernah sampai ke backend,
+       jadi pertanyaan "isi dokumen ini apa saja" dijawab dari dokumen
+       lama yang tidak berhubungan (temuan uji 17 Des 2026). */
+    const dokumenLampiran = lampiran.filter((l) =>
+      /\.(pdf|txt|md)$/i.test(l.nama || "")
+    );
+    /* Cuma lampiran bukan dokumen tanpa teks: tidak ada yang
+       ditanyakan ke backend. */
+    if (!text && !dokumenLampiran.length) return;
     /* Selama progress berjalan avatar beranimasi "working" + indikator mengetik */
     setSending(true);
     try {
-      if (modeWeb) {
+      let pakaiDokumen = modeDokumen;
+      if (dokumenLampiran.length) {
+        for (const l of dokumenLampiran) {
+          const blob = await ambilFile(l.id);
+          if (!blob) {
+            throw new Error(
+              `File "${l.nama}" tidak bisa dibaca lagi dari penyimpanan browser. Unggah ulang lewat tombol buku di samping kolom ketik.`
+            );
+          }
+          const status = await unggahDokumen(new File([blob], l.nama));
+          setStatusDokumen(status);
+        }
+        /* Dokumen baru terindeks: pertanyaan pesan ini dijawab dari
+           dokumen, dan chip Tanya dokumen dinyalakan untuk berikutnya. */
+        pakaiDokumen = true;
+        setModeDokumen(true);
+        setModeWeb(false);
+        if (!text) {
+          setMessages((m) => [
+            ...m,
+            {
+              role: "asisten",
+              text: `Dokumen ${dokumenLampiran.map((l) => `"${l.nama}"`).join(", ")} sudah terindeks. Mode Tanya dokumen menyala — silakan tanya isinya.`,
+              waktu: Date.now(),
+            },
+          ]);
+          return;
+        }
+      }
+      if (modeWeb && !pakaiDokumen) {
         /* Mode Cari web: pertanyaan dijawab dari hasil pencarian web
            (Tavily) lewat /api/search/query; sumbernya ikut disimpan di
            pesan agar tampil sebagai tautan di bawah jawaban. Bila
@@ -318,7 +357,7 @@ export default function ChatScreen({ onOpenDrawer, onOpenMenu, onToggleChatSide,
             sumberWeb: data.mode === "search-not-active" ? [] : data.sources || [],
           },
         ]);
-      } else if (modeDokumen) {
+      } else if (pakaiDokumen) {
         /* Mode Tanya dokumen: pertanyaan dijawab dari dokumen termuat
            lewat /api/rag/query; sumbernya ikut disimpan di pesan agar
            tampil di bawah jawaban dan bisa dilacak. */
@@ -356,7 +395,7 @@ export default function ChatScreen({ onOpenDrawer, onOpenMenu, onToggleChatSide,
           ? "Gagal: API key ditolak backend (401). Cek VITE_API_KEY di .env frontend, lalu refresh halaman."
           : modeWeb && err && err.message && !/failed to fetch|networkerror/i.test(err.message)
             ? `Gagal mencari di web: ${err.message}`
-            : modeDokumen && err && err.message && !/failed to fetch|networkerror/i.test(err.message)
+            : (modeDokumen || dokumenLampiran.length) && err && err.message && !/failed to fetch|networkerror/i.test(err.message)
               ? `Gagal bertanya ke dokumen: ${err.message}`
               : "Gagal menghubungi backend. Pastikan backend jalan (uvicorn app.main:app --reload --port 8000), lalu kirim ulang pesanmu.";
       setMessages((m) => [...m, { role: "asisten", text: errText, waktu: Date.now() }]);
@@ -669,9 +708,12 @@ export default function ChatScreen({ onOpenDrawer, onOpenMenu, onToggleChatSide,
                 <div className="flex items-center gap-1">
                   <div
                     {...bubbleProps(idx)}
-                    className="relative bg-card text-white rounded-3xl rounded-bl-lg px-5 py-4 max-w-[92%] text-[17px] whitespace-pre-wrap leading-relaxed select-none cursor-pointer"
+                    className="relative bg-card text-white rounded-3xl rounded-bl-lg px-5 py-4 max-w-[92%] text-[17px] leading-relaxed select-none cursor-pointer break-words"
                   >
-                    {m.text}
+                    {/* Jawaban asisten dirender sebagai markdown (tebal,
+                        daftar, tautan, tabel) — bukan teks mentah
+                        bertanda ** seperti sebelumnya (issue #44). */}
+                    {renderMarkdown(m.text)}
                     {/* Sumber jawaban RAG: nama berkas + skor relevansi,
                         supaya jawaban bisa dilacak ke dokumennya. */}
                     {m.sumberDokumen && m.sumberDokumen.length > 0 && (

@@ -57,7 +57,7 @@ export async function unggahDokumen(file) {
 // POST /api/rag/query — tanya isi dokumen. Kembalikan { jawaban, mode,
 // mode_pencarian, sumber: [{ sumber, skor, teks }] } agar UI bisa
 // menampilkan jawaban beserta sumbernya.
-export async function tanyaDokumen(pertanyaan, topK = 3) {
+export async function tanyaDokumen(pertanyaan, topK = 5) {
   const res = await fetch(`${API_URL}/api/rag/query`, {
     method: "POST",
     headers: { ...headersDasar(), "Content-Type": "application/json" },

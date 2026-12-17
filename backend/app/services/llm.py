@@ -31,12 +31,41 @@ PESAN_API_GAGAL = (
     "Coba kirim ulang sebentar lagi."
 )
 
+# Batas token balasan. Dulu 512: jawaban pencarian web/RAG yang
+# terstruktur (mis. perbandingan dua mesin) terpotong di tengah
+# kalimat, bahkan kadang baru sampai kata pembuka. 2048 memberi ruang
+# cukup; bila model masih kehabisan token (finish_reason "length"),
+# panggilan diulang sekali dengan batas dua kali lipat.
+MAKS_TOKEN_BALASAN = 2048
+
+# Catatan jujur yang ditempel bila jawaban tetap terpotong setelah
+# pengulangan, supaya pengguna tahu jawabannya belum utuh.
+CATATAN_TERPOTONG = "\n\n_(Jawaban terpotong karena batas panjang.)_"
+
 
 # True bila kunci API dan nama model LLM sudah terisi di .env.
 def _llm_configured() -> bool:
     return bool(settings.llm_api_key) and bool(settings.llm_model)
 
 
+# Memanggil API model sekali dan mengembalikan (isi, finish_reason).
+# finish_reason "length" berarti jawaban terpotong batas token, jadi
+# pemanggil bisa mengulang dengan batas yang lebih besar.
+def _panggil_model(client: OpenAI, messages: list[dict], maks_token: int) -> tuple[str, str]:
+    resp = client.chat.completions.create(
+        model=settings.llm_model,
+        messages=messages,
+        max_tokens=maks_token,
+    )
+    pilihan = resp.choices[0]
+    isi = (pilihan.message.content or "").strip()
+    return isi, pilihan.finish_reason or ""
+
+
+# Menghasilkan balasan LLM untuk satu pesan (plus riwayat opsional).
+# Mengembalikan (reply, mode) dengan mode 'stub', 'llm', atau 'error';
+# balasan kosong dan gangguan API diganti pesan penjelasan, dan
+# jawaban yang terpotong batas token diulang sekali lebih longgar.
 def generate_reply(message: str, history: list[dict] | None = None) -> tuple[str, str]:
     """Kembalikan (reply, mode). Mode: 'stub', 'llm', atau 'error'.
 
@@ -57,26 +86,33 @@ def generate_reply(message: str, history: list[dict] | None = None) -> tuple[str
     )
     # 10 pesan terakhir cukup sebagai konteks, biar token tidak membengkak
     context = (history or [])[-10:]
+    messages = [
+        {
+            "role": "system",
+            "content": "Kamu asisten virtual yang membantu dan menjawab dengan ringkas.",
+        },
+        *context,
+        {"role": "user", "content": message},
+    ]
     try:
-        resp = client.chat.completions.create(
-            model=settings.llm_model,
-            messages=[
-                {
-                    "role": "system",
-                    "content": "Kamu asisten virtual yang membantu dan menjawab dengan ringkas.",
-                },
-                *context,
-                {"role": "user", "content": message},
-            ],
-            max_tokens=512,
-        )
+        isi, alasan_selesai = _panggil_model(client, messages, MAKS_TOKEN_BALASAN)
+        if alasan_selesai == "length":
+            # Jawaban terpotong batas token (temuan uji 17 Des 2026:
+            # jawaban perbandingan dari pencarian web hanya sampai kata
+            # pembuka). Ulangi sekali dengan batas dua kali lipat.
+            isi, alasan_selesai = _panggil_model(
+                client, messages, MAKS_TOKEN_BALASAN * 2
+            )
     except APIError:
         # Gangguan jaringan/API tidak boleh meledak menjadi HTTP 500.
         return PESAN_API_GAGAL, "error"
 
     # Model kadang menjawab dengan isi kosong, terutama untuk pesan
     # panjang berisi kode — jangan teruskan balasan kosong ke frontend.
-    isi = (resp.choices[0].message.content or "").strip()
     if not isi:
         return PESAN_BALASAN_KOSONG, "error"
+    if alasan_selesai == "length":
+        # Masih terpotong setelah pengulangan: tampilkan apa adanya
+        # plus catatan jujur, jangan pura-pura jawaban sudah utuh.
+        isi += CATATAN_TERPOTONG
     return isi, "llm"
