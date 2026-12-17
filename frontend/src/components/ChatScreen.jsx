@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect } from "react";
+import React, { useState, useRef, useEffect, useLayoutEffect } from "react";
 import { VityAvatar, I, Lightbox, PdfViewer } from "./ui";
 import { getDisplayName, teksSapaan } from "../lib/avatar";
 import { simpanBlobUrl, ambilBlobUrl, urlFileLampiranAsync } from "../lib/lampiran";
@@ -104,6 +104,149 @@ export default function ChatScreen({ onOpenDrawer, onOpenMenu, onToggleChatSide,
     }
     onMessagesChange(messages);
   }, [messages, chat?.id]);
+
+  /* ---------- Auto-scroll area chat ----------
+     Pesan baru diikuti otomatis hanya bila pengguna memang sedang di
+     dekat dasar (<= 200px), seperti aplikasi chat umumnya. Bila ia
+     sedang membaca riwayat jauh di atas, jawaban baru tidak memaksa
+     tampilan turun — sebagai gantinya muncul tombol "Ke bawah" yang
+     mengambang di atas input bar. Pesan yang dikirim pengguna sendiri
+     selalu diikuti (ia baru saja mengirimnya), begitu pula indikator
+     mengetik yang menyusulnya. */
+  const AMBANG_DEKAT_BAWAH = 200; // px dari dasar yang masih dianggap "di bawah"
+  const areaChatRef = useRef(null);
+  /* Posisi terakhir pengguna relatif ke dasar, diperbarui tiap scroll
+     manual. Disimpan di ref (bukan state) supaya keputusan auto-scroll
+     memakai posisi SEBELUM pesan baru dirender — sesudah render, jarak
+     ke dasar membesar oleh tinggi pesan baru itu sendiri. */
+  const dekatBawahRef = useRef(true);
+  const [tampilTombolBawah, setTampilTombolBawah] = useState(false);
+  /* Penanda scroll yang digerakkan program (auto-scroll): selama ini
+     aktif, handler scroll tidak mengubah status dekat/jauh, supaya
+     tombol tidak berkedip muncul-hilang di tengah animasi halus. */
+  const gulirProgramRef = useRef(false);
+  const timerGulirProgramRef = useRef(null);
+  /* Jejak render sebelumnya untuk membedakan: ganti obrolan, pesan baru
+     masuk, dan indikator mengetik muncul. Saat obrolan diganti, pesan
+     obrolan baru baru termuat satu render sesudahnya, jadi guliran ke
+     dasar ditunda (perluGulirGantiRef) sampai daftar pesan benar-benar
+     berganti — kalau tidak, posisi mendarat di dasar isi obrolan lama. */
+  const sudahMulaiScrollRef = useRef(false);
+  const chatIdScrollRef = useRef(null);
+  const perluGulirGantiRef = useRef(false);
+  const pesanSebelumGantiRef = useRef(null);
+  const jumlahPesanRef = useRef(0);
+  const sendingSebelumnyaRef = useRef(false);
+
+  // Menghitung jarak (px) posisi scroll saat ini dari dasar area chat.
+  const jarakDariBawah = (el) => el.scrollHeight - el.scrollTop - el.clientHeight;
+
+  // Menyinkronkan status dekat/jauh + tombol dari posisi scroll nyata.
+  const sinkronkanPosisiScroll = () => {
+    const el = areaChatRef.current;
+    if (!el) return;
+    const dekat = jarakDariBawah(el) <= AMBANG_DEKAT_BAWAH;
+    dekatBawahRef.current = dekat;
+    setTampilTombolBawah(!dekat);
+  };
+
+  /* Menggulir area chat ke pesan terbawah. Halus secara bawaan, tetapi
+     langsung (tanpa animasi) bila diminta atau pengguna memilih gerak
+     dikurangi di sistemnya. Selama animasi berjalan status dikunci
+     "dekat bawah"; sesudahnya posisi nyata disinkronkan lagi, jadi
+     bila pengguna menyela animasi dengan scroll manual ke atas,
+     tombol "Ke bawah" tetap muncul sebagaimana mestinya. */
+  const gulirKeBawah = (perilaku = "smooth") => {
+    const el = areaChatRef.current;
+    if (!el) return;
+    const kurangiGerak = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    dekatBawahRef.current = true;
+    setTampilTombolBawah(false);
+    gulirProgramRef.current = true;
+    if (timerGulirProgramRef.current) clearTimeout(timerGulirProgramRef.current);
+    el.scrollTo({ top: el.scrollHeight, behavior: kurangiGerak ? "auto" : perilaku });
+    timerGulirProgramRef.current = setTimeout(() => {
+      gulirProgramRef.current = false;
+      sinkronkanPosisiScroll();
+    }, 700);
+  };
+
+  /* Handler scroll manual pengguna: perbarui status dekat/jauh dan
+     tombol. Scroll dari program (auto-scroll) diabaikan di sini —
+     statusnya sudah dikunci oleh gulirKeBawah — kecuali animasinya
+     sudah tiba di dasar, yang sekaligus melepas kuncinya. */
+  const tanganiScrollChat = () => {
+    const el = areaChatRef.current;
+    if (!el) return;
+    if (gulirProgramRef.current) {
+      if (jarakDariBawah(el) <= 4) {
+        gulirProgramRef.current = false;
+        if (timerGulirProgramRef.current) clearTimeout(timerGulirProgramRef.current);
+        dekatBawahRef.current = true;
+        setTampilTombolBawah(false);
+      }
+      return;
+    }
+    sinkronkanPosisiScroll();
+  };
+
+  /* Keputusan auto-scroll tiap pesan/indikator berubah. useLayoutEffect
+     supaya posisi diatur sebelum browser melukis frame berikutnya —
+     tidak ada kedipan pesan lama lalu lompat. Jawaban panjang hasil
+     render markdown tingginya sudah final saat effect ini jalan,
+     jadi guliran halus mendarat tepat di dasar. */
+  useLayoutEffect(() => {
+    const pertamaKali = !sudahMulaiScrollRef.current;
+    const gantiObrolan = !pertamaKali && chatIdScrollRef.current !== chat?.id;
+    const pesanBaru = messages.length > jumlahPesanRef.current;
+    const indikatorMuncul = sending && !sendingSebelumnyaRef.current;
+    sudahMulaiScrollRef.current = true;
+    chatIdScrollRef.current = chat?.id;
+    jumlahPesanRef.current = messages.length;
+    sendingSebelumnyaRef.current = sending;
+
+    if (pertamaKali) {
+      /* Chat pertama dibuka: pesan awal sudah termuat, langsung ke
+         pesan terbawah tanpa animasi menelusuri seluruh riwayat. */
+      gulirKeBawah("auto");
+      return;
+    }
+    if (gantiObrolan) {
+      /* Obrolan diganti: daftar pesan di layar masih milik obrolan
+         lama untuk satu render ini. Tandai guliran tertunda; ia
+         dijalankan pada render berikut saat pesan baru termuat. */
+      perluGulirGantiRef.current = true;
+      pesanSebelumGantiRef.current = messages;
+      gulirKeBawah("auto");
+      return;
+    }
+    if (perluGulirGantiRef.current && messages !== pesanSebelumGantiRef.current) {
+      /* Pesan obrolan baru sudah termuat: mendarat di dasarnya. */
+      perluGulirGantiRef.current = false;
+      pesanSebelumGantiRef.current = null;
+      gulirKeBawah("auto");
+      return;
+    }
+    if (pesanBaru) {
+      const terakhir = messages[messages.length - 1];
+      if (terakhir?.role === "user" || dekatBawahRef.current) {
+        gulirKeBawah("smooth");
+      } else {
+        /* Jawaban masuk saat pengguna membaca riwayat jauh di atas:
+           jangan paksa turun, cukup tawarkan tombol "Ke bawah". */
+        setTampilTombolBawah(true);
+      }
+      return;
+    }
+    if (indikatorMuncul && dekatBawahRef.current) {
+      gulirKeBawah("smooth");
+    }
+  }, [messages, sending, chat?.id]);
+
+  /* Bersihkan timer kunci auto-scroll saat layar ditutup. */
+  useEffect(() => () => {
+    if (timerGulirProgramRef.current) clearTimeout(timerGulirProgramRef.current);
+  }, []);
 
   /* Unggah file dari chat: tombol + di samping kolom ketik membuka
      pemilih file bawaan HP (Galeri / Kamera / File / Drive). File yang
@@ -626,8 +769,12 @@ export default function ChatScreen({ onOpenDrawer, onOpenMenu, onToggleChatSide,
         </div>
       </div>
 
-      {/* Area chat */}
-      <div className="flex-1 overflow-y-auto no-scrollbar px-4 pt-4 pb-4 space-y-4" onClick={() => setMenu(null)}>
+      {/* Area chat — dibungkus wadah relatif supaya tombol "Ke bawah"
+          bisa mengambang di atas input bar tanpa menggeser layout;
+          wadahnya mengambil sisa tinggi (min-h-0 agar scroll bekerja),
+          area scroll-nya mengisi penuh wadah itu. */}
+      <div className="relative flex-1 min-h-0">
+      <div ref={areaChatRef} onScroll={tanganiScrollChat} className="h-full overflow-y-auto no-scrollbar px-4 pt-4 pb-4 space-y-4" onClick={() => setMenu(null)}>
         {messages.map((m, idx) => {
           /* Chip pemisah hari: muncul hanya saat harinya ganti dari pesan
              sebelumnya — bukan jam di tiap pesan. */
@@ -781,6 +928,23 @@ export default function ChatScreen({ onOpenDrawer, onOpenMenu, onToggleChatSide,
           </div>
         )}
 
+      </div>
+
+      {/* Tombol "Ke bawah": muncul hanya bila pengguna jauh dari dasar
+          (> 200px), misalnya sedang membaca riwayat saat jawaban baru
+          masuk. Mengambang di pojok kanan bawah area chat, tepat di
+          atas input bar, tanpa mengambil ruang layout. */}
+      {tampilTombolBawah && (
+        <button
+          onClick={() => gulirKeBawah("smooth")}
+          aria-label="Gulir ke pesan terbaru"
+          title="Ke bawah"
+          className="absolute bottom-3 right-4 z-20 flex items-center gap-1.5 rounded-full bg-card2 border border-white/10 shadow-xl px-3.5 py-2 text-[13px] text-gray-200 hover:bg-white/10 transition-colors"
+        >
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><polyline points="6 9 12 15 18 9" /></svg>
+          Ke bawah
+        </button>
+      )}
       </div>
 
       {/* Menu ⋯ / konteks pesan — isi beda per pengirim:
