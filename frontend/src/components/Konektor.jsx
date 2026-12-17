@@ -5,14 +5,52 @@ import {
   statusKalender,
   urlHubungkanKalender,
 } from "../lib/kalender";
+import {
+  putuskanDrive,
+  putuskanGmail,
+  statusDrive,
+  statusGmail,
+  urlHubungkanDrive,
+  urlHubungkanGmail,
+} from "../lib/google";
 
 /* Panel Konektor.
-   - Google Kalender adalah satu-satunya konektor yang sudah tersambung
-     ke backend OAuth asli (/api/calendar/*): tombol Connect membuka
-     halaman persetujuan Google, dan status "Terhubung" dibaca dari
-     backend, bukan state lokal.
+   - Google Kalender, Google Drive, dan Gmail tersambung ke backend
+     OAuth asli (/api/calendar/*, /api/drive/*, /api/gmail/*): tombol
+     Connect membuka halaman persetujuan Google, dan status
+     "Terhubung" dibaca dari backend, bukan state lokal.
    - Konektor lain belum punya integrasi, jadi ditandai "Segera hadir"
      dan tombolnya nonaktif — tidak berpura-pura terhubung. */
+
+// Layanan Google yang sudah asli: fungsi backend + nama tampilnya.
+// Kunci objek sama dengan nilai ?konektor= saat kembali dari Google.
+const LAYANAN_ASLI = {
+  kalender: {
+    nama: "Google Kalender",
+    status: statusKalender,
+    urlHubungkan: urlHubungkanKalender,
+    putuskan: putuskanKalender,
+  },
+  drive: {
+    nama: "Google Drive",
+    status: statusDrive,
+    urlHubungkan: urlHubungkanDrive,
+    putuskan: putuskanDrive,
+  },
+  gmail: {
+    nama: "Gmail",
+    status: statusGmail,
+    urlHubungkan: urlHubungkanGmail,
+    putuskan: putuskanGmail,
+  },
+};
+
+// Nama baris/kartu di daftar yang merupakan layanan asli di atas.
+const NAMA_KE_LAYANAN = {
+  "Google Kalender": "kalender",
+  "Google Drive": "drive",
+  Gmail: "gmail",
+};
 
 const FEATURED = [
   { name: "Gmail", desc: "Anda bisa memberikan akses baca saja atau…", tile: ["#fff", <span key="g" className="text-[#ea4335]">M</span>] },
@@ -61,9 +99,9 @@ const SECTIONS = [
   },
 ];
 
-// Email pemilik kalender: yang pernah dipakai menghubungkan kalender,
-// atau identitas login bila bentuknya email. Kosong bila belum diketahui
-// (pengguna akan diminta mengisinya saat menekan Connect).
+// Email pemilik akun Google: yang pernah dipakai menghubungkan layanan
+// Google, atau identitas login bila bentuknya email. Kosong bila belum
+// diketahui (pengguna akan diminta mengisinya saat menekan Connect).
 function emailAwal() {
   try {
     const tersimpan = localStorage.getItem("vity_calendar_email") || "";
@@ -78,31 +116,45 @@ function emailAwal() {
 export default function Konektor({ onBack, bare = false }) {
   const [tab, setTab] = useState("available");
   const [email, setEmail] = useState(emailAwal);
-  // Status asli dari backend: null = masih memeriksa.
-  const [status, setStatus] = useState(null);
+  // Status asli per layanan dari backend: null = masih memeriksa.
+  const [statusPerLayanan, setStatusPerLayanan] = useState({
+    kalender: null,
+    drive: null,
+    gmail: null,
+  });
   const [pesan, setPesan] = useState("");
-  const [mintaEmail, setMintaEmail] = useState(false);
-  const [sibuk, setSibuk] = useState(false);
+  // Layanan yang sedang meminta email (null = tidak ada).
+  const [mintaEmailUntuk, setMintaEmailUntuk] = useState(null);
+  // Layanan yang sedang sibuk menghubungkan/memutuskan (null = tidak ada).
+  const [sibukUntuk, setSibukUntuk] = useState(null);
 
-  // Memuat ulang status kalender dari backend untuk email saat ini.
+  // Memuat ulang status semua layanan asli dari backend untuk email ini.
   async function muatStatus(emailDipakai = email) {
-    try {
-      setStatus(await statusKalender(emailDipakai));
-    } catch (e) {
-      setStatus({ configured: false, connected: false });
-      setPesan(e.message);
+    const hasil = {};
+    for (const [kunci, layanan] of Object.entries(LAYANAN_ASLI)) {
+      try {
+        hasil[kunci] = await layanan.status(emailDipakai);
+      } catch (e) {
+        hasil[kunci] = { configured: false, connected: false };
+        setPesan(e.message);
+      }
     }
+    setStatusPerLayanan(hasil);
   }
 
   // Saat panel dibuka: tampilkan hasil kembali dari Google (bila ada di
   // URL), bersihkan query-nya, lalu periksa status asli ke backend.
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
-    if (params.get("konektor") === "kalender") {
+    const konektor = params.get("konektor");
+    if (konektor && LAYANAN_ASLI[konektor]) {
       if (params.get("status") === "terhubung") {
-        setPesan("Google Kalender berhasil terhubung.");
+        setPesan(`${LAYANAN_ASLI[konektor].nama} berhasil terhubung.`);
       } else if (params.get("status") === "gagal") {
-        setPesan(params.get("pesan") || "Koneksi Google Kalender gagal.");
+        setPesan(
+          params.get("pesan") ||
+            `Koneksi ${LAYANAN_ASLI[konektor].nama} gagal.`
+        );
       }
       window.history.replaceState(null, "", window.location.pathname);
     }
@@ -110,68 +162,111 @@ export default function Konektor({ onBack, bare = false }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Tombol Connect Google Kalender: minta URL persetujuan ke backend,
+  // Tombol Connect satu layanan: minta URL persetujuan ke backend,
   // lalu arahkan browser ke halaman login Google.
-  async function hubungkanKalender() {
+  async function hubungkan(kunci) {
+    const layanan = LAYANAN_ASLI[kunci];
     const emailBersih = email.trim();
     if (!emailBersih.includes("@")) {
-      setMintaEmail(true);
-      setPesan("Isi email akun Google yang kalendernya akan dihubungkan.");
+      setMintaEmailUntuk(kunci);
+      setPesan(
+        `Isi email akun Google yang ${layanan.nama}-nya akan dihubungkan.`
+      );
       return;
     }
-    setSibuk(true);
+    setSibukUntuk(kunci);
     setPesan("");
     try {
-      const url = await urlHubungkanKalender(emailBersih);
+      const url = await layanan.urlHubungkan(emailBersih);
       try {
         localStorage.setItem("vity_calendar_email", emailBersih);
       } catch {}
       window.location.href = url;
     } catch (e) {
       setPesan(e.message);
-      setSibuk(false);
+      setSibukUntuk(null);
     }
   }
 
-  // Tombol Putuskan: hapus kredensial tersimpan di backend, lalu
-  // perbarui status yang ditampilkan.
-  async function putuskan() {
-    setSibuk(true);
+  // Tombol Putuskan satu layanan: hapus kredensial tersimpan di
+  // backend, lalu perbarui status yang ditampilkan.
+  async function putuskan(kunci) {
+    const layanan = LAYANAN_ASLI[kunci];
+    setSibukUntuk(kunci);
     setPesan("");
     try {
-      await putuskanKalender(email.trim());
-      setPesan("Koneksi Google Kalender diputuskan.");
+      await layanan.putuskan(email.trim());
+      setPesan(`Koneksi ${layanan.nama} diputuskan.`);
       await muatStatus();
     } catch (e) {
       setPesan(e.message);
     } finally {
-      setSibuk(false);
+      setSibukUntuk(null);
     }
   }
 
-  // Isi tombol baris Google Kalender mengikuti status asli backend.
-  function tombolKalender() {
+  // Isi tombol satu layanan asli mengikuti status backend-nya.
+  function tombolLayanan(kunci, kelasTeks = "text-[16px]") {
+    const status = statusPerLayanan[kunci];
     if (status === null) {
-      return <span className="text-gray-400 text-[16px]">Memeriksa…</span>;
+      return <span className={`text-gray-400 ${kelasTeks}`}>Memeriksa…</span>;
     }
     if (!status.configured) {
-      return (
-        <span className="text-gray-400 text-[16px]">Belum aktif</span>
-      );
+      return <span className={`text-gray-400 ${kelasTeks}`}>Belum aktif</span>;
     }
     if (status.connected) {
-      return <span className="text-gray-400 text-[16px]">Terhubung</span>;
+      return <span className={`text-gray-400 ${kelasTeks}`}>Terhubung</span>;
     }
     return (
       <button
-        onClick={hubungkanKalender}
-        disabled={sibuk}
-        className="text-accent text-[16px] disabled:opacity-50"
+        onClick={() => hubungkan(kunci)}
+        disabled={sibukUntuk !== null}
+        className={`text-accent ${kelasTeks} disabled:opacity-50`}
       >
-        {sibuk ? "Membuka Google…" : "Connect"}
+        {sibukUntuk === kunci ? "Membuka Google…" : "Connect"}
       </button>
     );
   }
+
+  // Formulir email yang muncul di bawah layanan yang memintanya.
+  function formulirEmail(kunci) {
+    if (mintaEmailUntuk !== kunci) return null;
+    return (
+      <div className="px-3.5 pb-3.5 flex gap-2">
+        <input
+          type="email"
+          value={email}
+          onChange={(e) => setEmail(e.target.value)}
+          placeholder="Email akun Google"
+          className="flex-1 bg-card rounded-xl px-3 py-2 text-[15px] outline-none"
+        />
+        <button
+          onClick={() => hubungkan(kunci)}
+          disabled={sibukUntuk !== null}
+          className="text-accent text-[15px] disabled:opacity-50"
+        >
+          Lanjut ke Google
+        </button>
+      </div>
+    );
+  }
+
+  // Penjelasan jujur di bawah layanan asli yang belum diaktifkan.
+  function catatanBelumAktif(kunci) {
+    const status = statusPerLayanan[kunci];
+    if (!status || status.configured) return null;
+    return (
+      <p className="px-3.5 pb-3.5 text-gray-400 text-[13px] leading-snug">
+        Koneksi {LAYANAN_ASLI[kunci].nama} belum diaktifkan: kredensial
+        Google belum diisi di backend.
+      </p>
+    );
+  }
+
+  // Layanan asli yang benar-benar terhubung, untuk tab Connected.
+  const layananTerhubung = Object.keys(LAYANAN_ASLI).filter(
+    (kunci) => statusPerLayanan[kunci]?.connected
+  );
 
   return (
     <div>
@@ -200,17 +295,22 @@ export default function Konektor({ onBack, bare = false }) {
 
       {tab === "connected" ? (
         <div className="px-5 mt-4 space-y-3">
-          {status?.connected ? (
-            <div className="bg-card2 rounded-2xl p-4 flex items-center justify-between">
-              <span className="text-[16px]">Google Kalender</span>
-              <button
-                onClick={putuskan}
-                disabled={sibuk}
-                className="text-danger text-[15px] disabled:opacity-50"
+          {layananTerhubung.length > 0 ? (
+            layananTerhubung.map((kunci) => (
+              <div
+                key={kunci}
+                className="bg-card2 rounded-2xl p-4 flex items-center justify-between"
               >
-                Putuskan
-              </button>
-            </div>
+                <span className="text-[16px]">{LAYANAN_ASLI[kunci].nama}</span>
+                <button
+                  onClick={() => putuskan(kunci)}
+                  disabled={sibukUntuk !== null}
+                  className="text-danger text-[15px] disabled:opacity-50"
+                >
+                  Putuskan
+                </button>
+              </div>
+            ))
           ) : (
             <p className="text-gray-400 text-[15px]">Belum ada konektor yang terhubung.</p>
           )}
@@ -219,20 +319,38 @@ export default function Konektor({ onBack, bare = false }) {
         <div>
           <SectionTitle>Featured</SectionTitle>
           <div className="grid grid-cols-3 gap-3 px-4">
-            {FEATURED.map((f) => (
-              <div key={f.name} className="bg-card2 rounded-3xl p-3 flex flex-col">
-                <ServiceTile bg={f.tile[0]}>{f.tile[1]}</ServiceTile>
-                <div className="mt-2 text-[15px] font-semibold">{f.name}</div>
-                <div className="text-gray-400 text-[12.5px] leading-snug line-clamp-3">{f.desc}</div>
-                <button
-                  disabled
-                  className="mt-auto pt-2 text-gray-500 text-[14px] text-left"
-                >
-                  Segera hadir
-                </button>
-              </div>
-            ))}
+            {FEATURED.map((f) => {
+              const kunci = NAMA_KE_LAYANAN[f.name];
+              return (
+                <div key={f.name} className="bg-card2 rounded-3xl p-3 flex flex-col">
+                  <ServiceTile bg={f.tile[0]}>{f.tile[1]}</ServiceTile>
+                  <div className="mt-2 text-[15px] font-semibold">{f.name}</div>
+                  <div className="text-gray-400 text-[12.5px] leading-snug line-clamp-3">{f.desc}</div>
+                  <div className="mt-auto pt-2 text-left">
+                    {kunci ? (
+                      tombolLayanan(kunci, "text-[14px]")
+                    ) : (
+                      <button disabled className="text-gray-500 text-[14px]">
+                        Segera hadir
+                      </button>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
           </div>
+          {/* Formulir email + catatan untuk Gmail di kartu Featured. */}
+          {mintaEmailUntuk === "gmail" && (
+            <div className="mx-4 mt-3 bg-card2 rounded-3xl pt-3.5">
+              {formulirEmail("gmail")}
+            </div>
+          )}
+          {statusPerLayanan.gmail && !statusPerLayanan.gmail.configured && (
+            <p className="mx-4 mt-3 text-gray-400 text-[13px] leading-snug">
+              Koneksi Gmail belum diaktifkan: kredensial Google belum diisi
+              di backend.
+            </p>
+          )}
 
           {SECTIONS.map((s) => (
             <div key={s.title}>
@@ -241,46 +359,27 @@ export default function Konektor({ onBack, bare = false }) {
                 <button className="text-gray-400 text-[15px] mt-6">See all ›</button>
               </div>
               <div className="mx-4 bg-card2 rounded-3xl divide-y divide-white/5">
-                {s.items.map((it) => (
-                  <div key={it.name}>
-                    <div className="flex items-center gap-3 p-3.5">
-                      <ServiceTile bg={it.icon[0]} size={48}>{it.icon[1]}</ServiceTile>
-                      <span className="flex-1 text-[16px]">{it.name}</span>
-                      {it.name === "Google Kalender" ? (
-                        tombolKalender()
-                      ) : (
-                        <button disabled className="text-gray-500 text-[16px]">
-                          Segera hadir
-                        </button>
-                      )}
-                    </div>
-                    {/* Penjelasan jujur di bawah baris Google Kalender. */}
-                    {it.name === "Google Kalender" && status && !status.configured && (
-                      <p className="px-3.5 pb-3.5 text-gray-400 text-[13px] leading-snug">
-                        Koneksi kalender belum diaktifkan: kredensial Google
-                        belum diisi di backend.
-                      </p>
-                    )}
-                    {it.name === "Google Kalender" && mintaEmail && (
-                      <div className="px-3.5 pb-3.5 flex gap-2">
-                        <input
-                          type="email"
-                          value={email}
-                          onChange={(e) => setEmail(e.target.value)}
-                          placeholder="Email akun Google"
-                          className="flex-1 bg-card rounded-xl px-3 py-2 text-[15px] outline-none"
-                        />
-                        <button
-                          onClick={hubungkanKalender}
-                          disabled={sibuk}
-                          className="text-accent text-[15px] disabled:opacity-50"
-                        >
-                          Lanjut ke Google
-                        </button>
+                {s.items.map((it) => {
+                  const kunci = NAMA_KE_LAYANAN[it.name];
+                  return (
+                    <div key={it.name}>
+                      <div className="flex items-center gap-3 p-3.5">
+                        <ServiceTile bg={it.icon[0]} size={48}>{it.icon[1]}</ServiceTile>
+                        <span className="flex-1 text-[16px]">{it.name}</span>
+                        {kunci ? (
+                          tombolLayanan(kunci)
+                        ) : (
+                          <button disabled className="text-gray-500 text-[16px]">
+                            Segera hadir
+                          </button>
+                        )}
                       </div>
-                    )}
-                  </div>
-                ))}
+                      {/* Penjelasan jujur + formulir email di bawah layanan asli. */}
+                      {kunci && catatanBelumAktif(kunci)}
+                      {kunci && formulirEmail(kunci)}
+                    </div>
+                  );
+                })}
               </div>
             </div>
           ))}

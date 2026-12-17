@@ -79,6 +79,46 @@ def test_jawaban_tetap_terpotong_diberi_catatan(monkeypatch):
     assert "terpotong" in isi
 
 
+# Tes: prompt sistem mengenalkan kemampuan VITY yang sebenarnya
+# (chip Cari web, Tanya dokumen, konektor Google), supaya chat biasa
+# tidak lagi mengaku tidak bisa internet. Temuan uji 17 Des 2026.
+def test_prompt_sistem_mengenal_kemampuan_vity(monkeypatch):
+    pesan_terkirim: list[dict] = []
+
+    # Klien palsu yang mencatat messages lalu menjawab normal.
+    def create(model, messages, max_tokens):
+        pesan_terkirim.extend(messages)
+        return SimpleNamespace(
+            choices=[
+                SimpleNamespace(
+                    message=SimpleNamespace(content="Bisa, nyalakan chip Cari web."),
+                    finish_reason="stop",
+                )
+            ]
+        )
+
+    monkeypatch.setattr(settings, "llm_api_key", "kunci-uji")
+    monkeypatch.setattr(settings, "llm_model", "model-uji")
+    monkeypatch.setattr(
+        llm,
+        "OpenAI",
+        lambda **kwargs: SimpleNamespace(
+            chat=SimpleNamespace(completions=SimpleNamespace(create=create))
+        ),
+    )
+    isi, mode = llm.generate_reply("bisa berselancar di internet?")
+    assert mode == "llm"
+    sistem = pesan_terkirim[0]
+    assert sistem["role"] == "system"
+    assert sistem["content"] == llm.PROMPT_SISTEM
+    for frasa in ("VITY", "Cari web", "Tanya dokumen", "Google Kalender",
+                  "Google Drive", "Gmail", "Pengaturan"):
+        assert frasa in sistem["content"]
+    # Batas jujur ikut disebut: tidak membuka situs langsung dan
+    # tidak bisa mengirim email.
+    assert "tidak bisa mengirim email" in sistem["content"]
+
+
 # Tes: jawaban normal cukup satu panggilan dengan batas token baru.
 def test_jawaban_normal_satu_panggilan(monkeypatch):
     catatan: list[int] = []

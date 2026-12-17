@@ -1,10 +1,15 @@
-"""Endpoint integrasi Google Calendar.
+"""Endpoint integrasi Google Calendar + callback OAuth bersama.
 
 Alur: GET /calendar/auth-url -> user setuju di Google -> Google kembali ke
 GET /calendar/callback -> token tersimpan -> GET/POST /calendar/events
 memakai token itu. Route events dilindungi X-API-Key seperti route chat;
 auth-url dan callback tidak, karena callback datang dari redirect browser
 Google (bukan dari frontend kita).
+
+Callback ini juga pintu pulang Drive dan Gmail: satu redirect URI yang
+sudah terdaftar di Google Cloud Console cukup untuk semua layanan,
+dibedakan lewat parameter state ("drive:<email>", "gmail:<email>";
+email polos = Kalender). Lihat app.services.google_oauth.
 """
 
 from urllib.parse import urlencode
@@ -15,6 +20,7 @@ from fastapi.responses import RedirectResponse
 from app.api.deps import require_api_key
 from app.core.config import settings
 from app.db import calendar_store as store
+from app.db import google_store
 from app.schemas.calendar import (
     AuthUrlResponse,
     CallbackResponse,
@@ -23,7 +29,15 @@ from app.schemas.calendar import (
     EventListResponse,
     StatusResponse,
 )
-from app.services import calendar_google
+from app.services import calendar_google, drive_google, gmail_google, google_oauth
+
+# Layanan yang callback-nya lewat sini: nama state -> (modul servis,
+# nama konektor di query frontend, nama tampil untuk pesan).
+LAYANAN_CALLBACK = {
+    "calendar": (calendar_google, "kalender", "Kalender"),
+    "drive": (drive_google, "drive", "Google Drive"),
+    "gmail": (gmail_google, "gmail", "Gmail"),
+}
 
 router = APIRouter()
 
@@ -87,8 +101,10 @@ def _dari_browser(request: Request) -> bool:
 
 # Mengarahkan browser kembali ke frontend dengan hasil koneksi di query,
 # supaya pengguna tidak berhenti di halaman JSON backend.
-def _redirect_frontend(status_hasil: str, pesan: str = "") -> RedirectResponse:
-    query = {"konektor": "kalender", "status": status_hasil}
+def _redirect_frontend(
+    status_hasil: str, pesan: str = "", konektor: str = "kalender"
+) -> RedirectResponse:
+    query = {"konektor": konektor, "status": status_hasil}
     if pesan:
         query["pesan"] = pesan
     tujuan = f"{settings.frontend_url.rstrip('/')}?{urlencode(query)}"
@@ -97,22 +113,28 @@ def _redirect_frontend(status_hasil: str, pesan: str = "") -> RedirectResponse:
 
 @router.get("/calendar/callback", response_model=CallbackResponse)
 def callback(request: Request, code: str, state: str):
-    """Tukar code dari Google menjadi refresh_token, lalu simpan per email (state).
+    """Tukar code dari Google menjadi refresh_token, lalu simpan per email.
 
-    Browser yang datang dari redirect Google diarahkan kembali ke frontend
-    dengan ?konektor=kalender&status=terhubung|gagal; panggilan API tetap
+    Callback bersama Kalender, Drive, dan Gmail: layanan dibaca dari
+    state ("drive:<email>", "gmail:<email>", email polos = Kalender),
+    token disimpan ke tabel layanan masing-masing. Browser yang datang
+    dari redirect Google diarahkan kembali ke frontend dengan
+    ?konektor=<layanan>&status=terhubung|gagal; panggilan API tetap
     menerima JSON seperti sebelumnya.
     """
+    layanan, email = google_oauth.baca_state(state)
+    servis, konektor, nama_tampil = LAYANAN_CALLBACK[layanan]
+
     # Kegagalan di browser ditampilkan di frontend; di API tetap HTTP error.
     def gagal(status_code: int, detail: str):
         if _dari_browser(request):
-            return _redirect_frontend("gagal", detail)
+            return _redirect_frontend("gagal", detail, konektor=konektor)
         raise HTTPException(status_code=status_code, detail=detail)
 
-    if not calendar_google.calendar_configured():
+    if not google_oauth.google_configured():
         return gagal(503, PESAN_BELUM_DIATUR)
     try:
-        tokens = calendar_google.exchange_code(code, state=state)
+        tokens = servis.exchange_code(code, state=state)
     except Exception as exc:  # code kedaluwarsa/ditolak Google
         return gagal(400, f"Penukaran kode otorisasi gagal: {exc}")
     if not tokens.get("refresh_token"):
@@ -121,13 +143,16 @@ def callback(request: Request, code: str, state: str):
             "Google tidak memberikan refresh token. "
             "Cabut akses VITY di akun Google lalu hubungkan ulang.",
         )
-    store.save_credential(state, tokens["refresh_token"])
+    if layanan == "calendar":
+        store.save_credential(email, tokens["refresh_token"])
+    else:
+        google_store.save_credential(email, layanan, tokens["refresh_token"])
     if _dari_browser(request):
-        return _redirect_frontend("terhubung")
+        return _redirect_frontend("terhubung", konektor=konektor)
     return CallbackResponse(
         connected=True,
-        email=state,
-        message="Kalender berhasil dihubungkan.",
+        email=email,
+        message=f"{nama_tampil} berhasil dihubungkan.",
     )
 
 

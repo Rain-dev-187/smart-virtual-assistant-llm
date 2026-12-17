@@ -2,21 +2,13 @@
 
 from pydantic import BaseModel, Field
 
-
-class AuthUrlResponse(BaseModel):
-    url: str  # halaman persetujuan Google yang harus dibuka user
-
-
-class StatusResponse(BaseModel):
-    configured: bool  # kredensial OAuth Google sudah diisi di .env backend
-    connected: bool  # email ini sudah punya refresh_token tersimpan
-    email: str
-
-
-class CallbackResponse(BaseModel):
-    connected: bool
-    email: str
-    message: str
+# Skema bersama semua layanan Google; diimpor ulang di sini supaya
+# import lama dari app.schemas.calendar tetap bekerja.
+from app.schemas.google import (  # noqa: F401
+    AuthUrlResponse,
+    CallbackResponse,
+    StatusResponse,
+)
 
 
 class CalendarEvent(BaseModel):

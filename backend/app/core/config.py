@@ -15,12 +15,14 @@ class Settings(BaseSettings):
     # Pencarian web (#38): kunci API Tavily (kosong = pencarian web
     # belum aktif, endpoint menjawab mode "search-not-active").
     search_api_key: str = ""
-    # Google Calendar / OAuth 2.0 (kosong = integrasi kalender belum aktif)
+    # Google Calendar, Drive, Gmail / OAuth 2.0, satu client bersama
+    # (kosong = integrasi Google belum aktif; callback bersama di
+    # google_redirect_uri, layanan dibedakan lewat state)
     google_client_id: str = ""
     google_client_secret: str = ""
     google_redirect_uri: str = "http://localhost:8000/api/calendar/callback"
     # Alamat frontend; callback OAuth mengarahkan browser kembali ke sini
-    # setelah kalender terhubung (atau gagal), bukan berhenti di JSON backend.
+    # setelah layanan Google terhubung (atau gagal), bukan berhenti di JSON backend.
     frontend_url: str = "http://localhost:5173"
 
     class Config:
