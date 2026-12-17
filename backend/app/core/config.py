@@ -19,6 +19,9 @@ class Settings(BaseSettings):
     google_client_id: str = ""
     google_client_secret: str = ""
     google_redirect_uri: str = "http://localhost:8000/api/calendar/callback"
+    # Alamat frontend; callback OAuth mengarahkan browser kembali ke sini
+    # setelah kalender terhubung (atau gagal), bukan berhenti di JSON backend.
+    frontend_url: str = "http://localhost:5173"
 
     class Config:
         env_file = ".env"

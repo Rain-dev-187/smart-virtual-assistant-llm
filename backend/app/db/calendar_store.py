@@ -66,6 +66,20 @@ def save_credential(user_email: str, refresh_token: str) -> None:
         db.close()
 
 
+# Menghapus kredensial satu user (putuskan koneksi); True bila ada yang terhapus.
+def delete_credential(user_email: str) -> bool:
+    db = SessionLocal()
+    try:
+        row = _find_row(db, user_email)
+        if row is None:
+            return False
+        db.delete(row)
+        db.commit()
+        return True
+    finally:
+        db.close()
+
+
 def reset_store() -> None:
     """Kosongkan semua kredensial. Dipakai oleh test supaya tiap test mulai bersih."""
     db = SessionLocal()

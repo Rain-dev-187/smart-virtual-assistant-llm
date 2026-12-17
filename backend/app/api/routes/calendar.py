@@ -7,9 +7,13 @@ auth-url dan callback tidak, karena callback datang dari redirect browser
 Google (bukan dari frontend kita).
 """
 
-from fastapi import APIRouter, Depends, HTTPException
+from urllib.parse import urlencode
+
+from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi.responses import RedirectResponse
 
 from app.api.deps import require_api_key
+from app.core.config import settings
 from app.db import calendar_store as store
 from app.schemas.calendar import (
     AuthUrlResponse,
@@ -17,6 +21,7 @@ from app.schemas.calendar import (
     CreateEventRequest,
     CreateEventResponse,
     EventListResponse,
+    StatusResponse,
 )
 from app.services import calendar_google
 
@@ -49,6 +54,24 @@ def _wajib_kredensial(email: str):
     return credential
 
 
+@router.get("/calendar/status", response_model=StatusResponse)
+def status(email: str = ""):
+    """Status jujur integrasi kalender untuk frontend.
+
+    configured=False berarti kredensial OAuth Google belum diisi di .env
+    backend (koneksi belum bisa dimulai); connected=True berarti email ini
+    sudah punya refresh_token tersimpan. Tanpa email, connected selalu
+    False. Endpoint ini tidak butuh X-API-Key, sama seperti auth-url:
+    isinya hanya dua boolean, tidak ada data kalender yang bocor.
+    """
+    connected = bool(email) and store.get_credential(email) is not None
+    return StatusResponse(
+        configured=calendar_google.calendar_configured(),
+        connected=connected,
+        email=email,
+    )
+
+
 @router.get("/calendar/auth-url", response_model=AuthUrlResponse)
 def auth_url(email: str):
     """Bangun URL persetujuan Google untuk email user yang akan dihubungkan."""
@@ -56,30 +79,70 @@ def auth_url(email: str):
     return AuthUrlResponse(url=calendar_google.build_auth_url(email))
 
 
+# True bila request datang dari navigasi browser (redirect Google),
+# bukan panggilan API; browser meminta text/html di header Accept.
+def _dari_browser(request: Request) -> bool:
+    return "text/html" in request.headers.get("accept", "")
+
+
+# Mengarahkan browser kembali ke frontend dengan hasil koneksi di query,
+# supaya pengguna tidak berhenti di halaman JSON backend.
+def _redirect_frontend(status_hasil: str, pesan: str = "") -> RedirectResponse:
+    query = {"konektor": "kalender", "status": status_hasil}
+    if pesan:
+        query["pesan"] = pesan
+    tujuan = f"{settings.frontend_url.rstrip('/')}?{urlencode(query)}"
+    return RedirectResponse(url=tujuan, status_code=302)
+
+
 @router.get("/calendar/callback", response_model=CallbackResponse)
-def callback(code: str, state: str):
-    """Tukar code dari Google menjadi refresh_token, lalu simpan per email (state)."""
-    _wajib_konfigurasi()
+def callback(request: Request, code: str, state: str):
+    """Tukar code dari Google menjadi refresh_token, lalu simpan per email (state).
+
+    Browser yang datang dari redirect Google diarahkan kembali ke frontend
+    dengan ?konektor=kalender&status=terhubung|gagal; panggilan API tetap
+    menerima JSON seperti sebelumnya.
+    """
+    # Kegagalan di browser ditampilkan di frontend; di API tetap HTTP error.
+    def gagal(status_code: int, detail: str):
+        if _dari_browser(request):
+            return _redirect_frontend("gagal", detail)
+        raise HTTPException(status_code=status_code, detail=detail)
+
+    if not calendar_google.calendar_configured():
+        return gagal(503, PESAN_BELUM_DIATUR)
     try:
         tokens = calendar_google.exchange_code(code, state=state)
     except Exception as exc:  # code kedaluwarsa/ditolak Google
-        raise HTTPException(
-            status_code=400,
-            detail=f"Penukaran kode otorisasi gagal: {exc}",
-        ) from exc
+        return gagal(400, f"Penukaran kode otorisasi gagal: {exc}")
     if not tokens.get("refresh_token"):
-        raise HTTPException(
-            status_code=400,
-            detail=(
-                "Google tidak memberikan refresh token. "
-                "Cabut akses VITY di akun Google lalu hubungkan ulang."
-            ),
+        return gagal(
+            400,
+            "Google tidak memberikan refresh token. "
+            "Cabut akses VITY di akun Google lalu hubungkan ulang.",
         )
     store.save_credential(state, tokens["refresh_token"])
+    if _dari_browser(request):
+        return _redirect_frontend("terhubung")
     return CallbackResponse(
         connected=True,
         email=state,
         message="Kalender berhasil dihubungkan.",
+    )
+
+
+@router.delete("/calendar/credential", response_model=CallbackResponse)
+def putuskan(email: str, _auth: None = Depends(require_api_key)):
+    """Putuskan koneksi kalender: hapus refresh_token tersimpan milik email."""
+    if not store.delete_credential(email):
+        raise HTTPException(
+            status_code=404,
+            detail=f"Kalender untuk {email} memang belum terhubung.",
+        )
+    return CallbackResponse(
+        connected=False,
+        email=email,
+        message="Koneksi kalender diputuskan.",
     )
 
 

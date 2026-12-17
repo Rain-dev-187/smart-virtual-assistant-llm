@@ -1,5 +1,18 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { SheetHeader, SectionTitle, ServiceTile } from "./ui";
+import {
+  putuskanKalender,
+  statusKalender,
+  urlHubungkanKalender,
+} from "../lib/kalender";
+
+/* Panel Konektor.
+   - Google Kalender adalah satu-satunya konektor yang sudah tersambung
+     ke backend OAuth asli (/api/calendar/*): tombol Connect membuka
+     halaman persetujuan Google, dan status "Terhubung" dibaca dari
+     backend, bukan state lokal.
+   - Konektor lain belum punya integrasi, jadi ditandai "Segera hadir"
+     dan tombolnya nonaktif — tidak berpura-pura terhubung. */
 
 const FEATURED = [
   { name: "Gmail", desc: "Anda bisa memberikan akses baca saja atau…", tile: ["#fff", <span key="g" className="text-[#ea4335]">M</span>] },
@@ -48,12 +61,117 @@ const SECTIONS = [
   },
 ];
 
+// Email pemilik kalender: yang pernah dipakai menghubungkan kalender,
+// atau identitas login bila bentuknya email. Kosong bila belum diketahui
+// (pengguna akan diminta mengisinya saat menekan Connect).
+function emailAwal() {
+  try {
+    const tersimpan = localStorage.getItem("vity_calendar_email") || "";
+    if (tersimpan.includes("@")) return tersimpan;
+    const pengguna = localStorage.getItem("vity_user") || "";
+    return pengguna.includes("@") ? pengguna : "";
+  } catch {
+    return "";
+  }
+}
+
 export default function Konektor({ onBack, bare = false }) {
   const [tab, setTab] = useState("available");
-  const [connected, setConnected] = useState(["WhatsApp"]);
+  const [email, setEmail] = useState(emailAwal);
+  // Status asli dari backend: null = masih memeriksa.
+  const [status, setStatus] = useState(null);
+  const [pesan, setPesan] = useState("");
+  const [mintaEmail, setMintaEmail] = useState(false);
+  const [sibuk, setSibuk] = useState(false);
 
-  const toggle = (name) =>
-    setConnected((c) => (c.includes(name) ? c.filter((x) => x !== name) : [...c, name]));
+  // Memuat ulang status kalender dari backend untuk email saat ini.
+  async function muatStatus(emailDipakai = email) {
+    try {
+      setStatus(await statusKalender(emailDipakai));
+    } catch (e) {
+      setStatus({ configured: false, connected: false });
+      setPesan(e.message);
+    }
+  }
+
+  // Saat panel dibuka: tampilkan hasil kembali dari Google (bila ada di
+  // URL), bersihkan query-nya, lalu periksa status asli ke backend.
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("konektor") === "kalender") {
+      if (params.get("status") === "terhubung") {
+        setPesan("Google Kalender berhasil terhubung.");
+      } else if (params.get("status") === "gagal") {
+        setPesan(params.get("pesan") || "Koneksi Google Kalender gagal.");
+      }
+      window.history.replaceState(null, "", window.location.pathname);
+    }
+    muatStatus();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Tombol Connect Google Kalender: minta URL persetujuan ke backend,
+  // lalu arahkan browser ke halaman login Google.
+  async function hubungkanKalender() {
+    const emailBersih = email.trim();
+    if (!emailBersih.includes("@")) {
+      setMintaEmail(true);
+      setPesan("Isi email akun Google yang kalendernya akan dihubungkan.");
+      return;
+    }
+    setSibuk(true);
+    setPesan("");
+    try {
+      const url = await urlHubungkanKalender(emailBersih);
+      try {
+        localStorage.setItem("vity_calendar_email", emailBersih);
+      } catch {}
+      window.location.href = url;
+    } catch (e) {
+      setPesan(e.message);
+      setSibuk(false);
+    }
+  }
+
+  // Tombol Putuskan: hapus kredensial tersimpan di backend, lalu
+  // perbarui status yang ditampilkan.
+  async function putuskan() {
+    setSibuk(true);
+    setPesan("");
+    try {
+      await putuskanKalender(email.trim());
+      setPesan("Koneksi Google Kalender diputuskan.");
+      await muatStatus();
+    } catch (e) {
+      setPesan(e.message);
+    } finally {
+      setSibuk(false);
+    }
+  }
+
+  // Isi tombol baris Google Kalender mengikuti status asli backend.
+  function tombolKalender() {
+    if (status === null) {
+      return <span className="text-gray-400 text-[16px]">Memeriksa…</span>;
+    }
+    if (!status.configured) {
+      return (
+        <span className="text-gray-400 text-[16px]">Belum aktif</span>
+      );
+    }
+    if (status.connected) {
+      return <span className="text-gray-400 text-[16px]">Terhubung</span>;
+    }
+    return (
+      <button
+        onClick={hubungkanKalender}
+        disabled={sibuk}
+        className="text-accent text-[16px] disabled:opacity-50"
+      >
+        {sibuk ? "Membuka Google…" : "Connect"}
+      </button>
+    );
+  }
 
   return (
     <div>
@@ -75,15 +193,27 @@ export default function Konektor({ onBack, bare = false }) {
         ))}
       </div>
 
+      {/* Pesan hasil koneksi / kesalahan, apa adanya dari backend. */}
+      {pesan && (
+        <p className="mx-4 mt-3 text-gray-300 text-[14px] leading-snug">{pesan}</p>
+      )}
+
       {tab === "connected" ? (
         <div className="px-5 mt-4 space-y-3">
-          {connected.length === 0 && <p className="text-gray-400 text-[15px]">Belum ada konektor yang terhubung.</p>}
-          {connected.map((n) => (
-            <div key={n} className="bg-card2 rounded-2xl p-4 flex items-center justify-between">
-              <span className="text-[16px]">{n}</span>
-              <button onClick={() => toggle(n)} className="text-danger text-[15px]">Putuskan</button>
+          {status?.connected ? (
+            <div className="bg-card2 rounded-2xl p-4 flex items-center justify-between">
+              <span className="text-[16px]">Google Kalender</span>
+              <button
+                onClick={putuskan}
+                disabled={sibuk}
+                className="text-danger text-[15px] disabled:opacity-50"
+              >
+                Putuskan
+              </button>
             </div>
-          ))}
+          ) : (
+            <p className="text-gray-400 text-[15px]">Belum ada konektor yang terhubung.</p>
+          )}
         </div>
       ) : (
         <div>
@@ -95,10 +225,10 @@ export default function Konektor({ onBack, bare = false }) {
                 <div className="mt-2 text-[15px] font-semibold">{f.name}</div>
                 <div className="text-gray-400 text-[12.5px] leading-snug line-clamp-3">{f.desc}</div>
                 <button
-                  onClick={() => toggle(f.name)}
-                  className="mt-auto pt-2 text-accent text-[14px] text-left"
+                  disabled
+                  className="mt-auto pt-2 text-gray-500 text-[14px] text-left"
                 >
-                  {connected.includes(f.name) ? "Terhubung ✓" : "Connect"}
+                  Segera hadir
                 </button>
               </div>
             ))}
@@ -112,15 +242,43 @@ export default function Konektor({ onBack, bare = false }) {
               </div>
               <div className="mx-4 bg-card2 rounded-3xl divide-y divide-white/5">
                 {s.items.map((it) => (
-                  <div key={it.name} className="flex items-center gap-3 p-3.5">
-                    <ServiceTile bg={it.icon[0]} size={48}>{it.icon[1]}</ServiceTile>
-                    <span className="flex-1 text-[16px]">{it.name}</span>
-                    <button
-                      onClick={() => toggle(it.name)}
-                      className={`text-[16px] ${connected.includes(it.name) ? "text-gray-400" : "text-accent"}`}
-                    >
-                      {connected.includes(it.name) ? "Terhubung" : "Connect"}
-                    </button>
+                  <div key={it.name}>
+                    <div className="flex items-center gap-3 p-3.5">
+                      <ServiceTile bg={it.icon[0]} size={48}>{it.icon[1]}</ServiceTile>
+                      <span className="flex-1 text-[16px]">{it.name}</span>
+                      {it.name === "Google Kalender" ? (
+                        tombolKalender()
+                      ) : (
+                        <button disabled className="text-gray-500 text-[16px]">
+                          Segera hadir
+                        </button>
+                      )}
+                    </div>
+                    {/* Penjelasan jujur di bawah baris Google Kalender. */}
+                    {it.name === "Google Kalender" && status && !status.configured && (
+                      <p className="px-3.5 pb-3.5 text-gray-400 text-[13px] leading-snug">
+                        Koneksi kalender belum diaktifkan: kredensial Google
+                        belum diisi di backend.
+                      </p>
+                    )}
+                    {it.name === "Google Kalender" && mintaEmail && (
+                      <div className="px-3.5 pb-3.5 flex gap-2">
+                        <input
+                          type="email"
+                          value={email}
+                          onChange={(e) => setEmail(e.target.value)}
+                          placeholder="Email akun Google"
+                          className="flex-1 bg-card rounded-xl px-3 py-2 text-[15px] outline-none"
+                        />
+                        <button
+                          onClick={hubungkanKalender}
+                          disabled={sibuk}
+                          className="text-accent text-[15px] disabled:opacity-50"
+                        >
+                          Lanjut ke Google
+                        </button>
+                      </div>
+                    )}
                   </div>
                 ))}
               </div>

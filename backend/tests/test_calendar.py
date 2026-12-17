@@ -199,3 +199,82 @@ def test_events_menolak_tanpa_api_key():
         headers={"X-API-Key": "salah"},
     )
     assert r2.status_code == 401
+
+
+# Tes: status jujur saat kredensial OAuth belum diisi dan email belum terhubung.
+def test_status_belum_diatur_dan_belum_terhubung():
+    r = client.get("/api/calendar/status", params={"email": EMAIL})
+    assert r.status_code == 200
+    assert r.json() == {"configured": False, "connected": False, "email": EMAIL}
+
+
+# Tes: status connected=True hanya untuk email yang kredensialnya tersimpan.
+def test_status_terhubung_setelah_kredensial_tersimpan():
+    _atur_kredensial_dummy()
+    store.save_credential(EMAIL, "refresh-dummy")
+
+    r = client.get("/api/calendar/status", params={"email": EMAIL})
+    assert r.json() == {"configured": True, "connected": True, "email": EMAIL}
+    r2 = client.get("/api/calendar/status", params={"email": "lain@mail.com"})
+    assert r2.json()["connected"] is False
+    # Tanpa email, connected selalu False (frontend belum tahu email user).
+    r3 = client.get("/api/calendar/status")
+    assert r3.json()["connected"] is False
+
+
+# Tes: callback dari browser diarahkan kembali ke frontend, bukan berhenti di JSON.
+def test_callback_browser_redirect_ke_frontend(monkeypatch):
+    _atur_kredensial_dummy()
+    monkeypatch.setattr(
+        calendar_google,
+        "exchange_code",
+        lambda code, state=None: {
+            "access_token": "akses-dummy",
+            "refresh_token": "refresh-dummy",
+        },
+    )
+
+    r = client.get(
+        "/api/calendar/callback",
+        params={"code": "kode-dummy", "state": EMAIL},
+        headers={"Accept": "text/html"},
+        follow_redirects=False,
+    )
+    assert r.status_code == 302
+    assert r.headers["location"].startswith("http://localhost:5173?")
+    assert "konektor=kalender" in r.headers["location"]
+    assert "status=terhubung" in r.headers["location"]
+    assert store.get_credential(EMAIL) is not None
+
+
+# Tes: kegagalan callback di browser juga kembali ke frontend dengan pesan jujur.
+def test_callback_browser_gagal_redirect_dengan_pesan(monkeypatch):
+    _atur_kredensial_dummy()
+    monkeypatch.setattr(
+        calendar_google,
+        "exchange_code",
+        lambda code, state=None: {"access_token": "akses-dummy", "refresh_token": None},
+    )
+
+    r = client.get(
+        "/api/calendar/callback",
+        params={"code": "kode-dummy", "state": EMAIL},
+        headers={"Accept": "text/html"},
+        follow_redirects=False,
+    )
+    assert r.status_code == 302
+    assert "status=gagal" in r.headers["location"]
+    assert store.get_credential(EMAIL) is None
+
+
+# Tes: putuskan koneksi menghapus kredensial; email tak terhubung menjawab 404.
+def test_putuskan_koneksi_menghapus_kredensial():
+    store.save_credential(EMAIL, "refresh-dummy")
+
+    r = client.delete("/api/calendar/credential", params={"email": EMAIL})
+    assert r.status_code == 200
+    assert r.json()["connected"] is False
+    assert store.get_credential(EMAIL) is None
+
+    r2 = client.delete("/api/calendar/credential", params={"email": EMAIL})
+    assert r2.status_code == 404
