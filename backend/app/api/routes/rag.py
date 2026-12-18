@@ -1,7 +1,7 @@
 """Endpoint RAG: tanya isi dokumen, unggah dokumen, dan status indeks.
 
 Dokumen bawaan dibaca dari folder rag/dokumen di akar repo (atau
-RAG_DOCS_DIR di .env). Pengguna bisa mengunggah .txt/.md/.pdf baru
+RAG_DOCS_DIR di .env). Pengguna bisa mengunggah .txt/.md/.pdf/.docx baru
 lewat POST /api/rag/upload, lalu langsung menanyakan isinya lewat
 POST /api/rag/query. Semua endpoint dijaga X-API-Key yang sama
 dengan endpoint lain (kosong di .env = mode dev).
@@ -33,7 +33,7 @@ def tanya_rag(payload: RagQueryRequest, _auth: None = Depends(require_api_key)):
     return layanan_rag.jawab(payload.pertanyaan, top_k=payload.top_k)
 
 
-# Mengunggah satu dokumen .txt/.md/.pdf ke folder dokumen dan
+# Mengunggah satu dokumen .txt/.md/.pdf/.docx ke folder dokumen dan
 # mengindeks ulang, supaya isinya langsung bisa ditanyakan.
 @router.post("/rag/upload", response_model=RagStatusResponse)
 async def unggah_dokumen(

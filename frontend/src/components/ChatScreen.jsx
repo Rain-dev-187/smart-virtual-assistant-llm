@@ -32,6 +32,21 @@ const API_KEY = import.meta.env.VITE_API_KEY || "";
 /* Sesi backend (session_id) sekarang milik tiap obrolan dan diatur App
    lewat props — ChatScreen tidak lagi baca/tulis localStorage sendiri. */
 
+/* Mode chip manual ("web" / "dokumen" / "" = otomatis) disimpan di
+   localStorage supaya reload halaman tidak mematikan mode yang sedang
+   menyala (temuan video demo 17 Des 2026). */
+const KUNCI_MODE_CHIP = "vity_mode_chip";
+
+// Membaca mode chip tersimpan; localStorage bisa tidak tersedia
+// (mode privat/diblokir), jadi kegagalan dianggap mode otomatis.
+function bacaModeChip() {
+  try {
+    return localStorage.getItem(KUNCI_MODE_CHIP) || "";
+  } catch {
+    return "";
+  }
+}
+
 /* ---------- Pemisah hari di chat ----------
    Bukan jam di tiap pesan: hanya satu chip tiap ganti hari, di atas pesan
    pertama hari itu.
@@ -333,17 +348,32 @@ export default function ChatScreen({ onOpenDrawer, onOpenMenu, onToggleChatSide,
   };
 
   /* ---------- Tanya dokumen (RAG, issue #25) ----------
-     Pilihan paling sederhana dan jelas: chip toggle "Tanya dokumen" di
-     atas kolom ketik. Mati = chat biasa ke /api/chat; menyala = pertanyaan
-     dikirim ke /api/rag/query dan jawaban tampil beserta sumbernya.
-     Tombol buku di samping tombol + mengunggah dokumen (.txt/.md/.pdf)
-     ke /api/rag/upload; setelah unggah berhasil mode dokumen otomatis
-     menyala, jadi pengguna langsung bisa bertanya isi dokumennya. */
-  const [modeDokumen, setModeDokumen] = useState(false);
+     Chip toggle "Tanya dokumen" di atas kolom ketik adalah pilihan
+     manual: menyala = pertanyaan dikirim ke /api/rag/query dan jawaban
+     tampil beserta sumbernya. Kedua chip mati = mode otomatis ke
+     /api/chat; backend memutuskan sendiri rute web/dokumen/chat,
+     jadi pengguna tidak wajib menekan chip dulu baru dijawab.
+     Tombol buku di samping tombol + mengunggah dokumen
+     (.txt/.md/.pdf/.docx) ke /api/rag/upload; setelah unggah berhasil
+     mode dokumen otomatis menyala, jadi pengguna langsung bisa
+     bertanya isi dokumennya. Mode chip yang menyala disimpan di
+     localStorage agar reload tidak mematikannya. */
+  const [modeDokumen, setModeDokumen] = useState(() => bacaModeChip() === "dokumen");
   /* Mode Cari web (Tavily, issue #38): chip toggle di samping chip
      Tanya dokumen. Keduanya saling eksklusif — menyalakan satu
      mematikan yang lain, supaya jelas pertanyaan dijawab dari mana. */
-  const [modeWeb, setModeWeb] = useState(false);
+  const [modeWeb, setModeWeb] = useState(() => bacaModeChip() === "web");
+
+  /* Simpan mode chip tiap berubah (termasuk dinyalakan otomatis
+     sesudah unggah dokumen), supaya pilihan pengguna selamat reload. */
+  useEffect(() => {
+    try {
+      localStorage.setItem(
+        KUNCI_MODE_CHIP,
+        modeDokumen ? "dokumen" : modeWeb ? "web" : ""
+      );
+    } catch { /* localStorage tidak tersedia: mode hanya hidup sesi ini */ }
+  }, [modeDokumen, modeWeb]);
 
   // Menyalakan/mematikan mode Tanya dokumen; menyalakannya mematikan
   // mode Cari web (saling eksklusif).
@@ -438,14 +468,35 @@ export default function ChatScreen({ onOpenDrawer, onOpenMenu, onToggleChatSide,
     }
     setMessages((m) => [...m, ...pesanBaru]);
     for (const l of lampiran) onAddArtefak(l.nama, l.tipe, l.dataUrl, ambilBlobUrl(l.id), l.id);
-    /* Lampiran dokumen (.pdf/.txt/.md) diunggah ke RAG dulu supaya
-       isinya benar-benar bisa ditanyakan. Sebelumnya lampiran tombol +
-       hanya jadi kartu artefak dan tidak pernah sampai ke backend,
-       jadi pertanyaan "isi dokumen ini apa saja" dijawab dari dokumen
-       lama yang tidak berhubungan (temuan uji 17 Des 2026). */
+    /* Lampiran dokumen (.pdf/.txt/.md/.docx) diunggah ke RAG dulu
+       supaya isinya benar-benar bisa ditanyakan. Sebelumnya lampiran
+       tombol + hanya jadi kartu artefak dan tidak pernah sampai ke
+       backend, jadi pertanyaan "isi dokumen ini apa saja" dijawab dari
+       dokumen lama yang tidak berhubungan (temuan uji 17 Des 2026;
+       .docx ikut diam-diam tidak terindeks pada video demo hari yang
+       sama). */
     const dokumenLampiran = lampiran.filter((l) =>
-      /\.(pdf|txt|md)$/i.test(l.nama || "")
+      /\.(pdf|txt|md|docx)$/i.test(l.nama || "")
     );
+    /* Lampiran berkas dengan format yang tetap tidak didukung RAG
+       (mis. .xlsx/.pptx) tidak boleh diam-diam tidak terindeks:
+       beri peringatan jelas di chat bahwa isinya tidak bisa
+       ditanyakan. Gambar/video/audio tidak diperingatkan karena
+       memang bukan untuk tanya dokumen. */
+    const lampiranTakDidukung = lampiran.filter(
+      (l) =>
+        l.tipe === "dokumen" && !/\.(pdf|txt|md|docx)$/i.test(l.nama || "")
+    );
+    if (lampiranTakDidukung.length) {
+      setMessages((m) => [
+        ...m,
+        {
+          role: "asisten",
+          text: `Berkas ${lampiranTakDidukung.map((l) => `"${l.nama}"`).join(", ")} tidak terindeks karena formatnya belum didukung untuk tanya dokumen. Format yang didukung: .pdf, .txt, .md, dan .docx. Berkasnya tetap tersimpan sebagai lampiran, tetapi isinya tidak bisa ditanyakan.`,
+          waktu: Date.now(),
+        },
+      ]);
+    }
     /* Cuma lampiran bukan dokumen tanpa teks: tidak ada yang
        ditanyakan ke backend. */
     if (!text && !dokumenLampiran.length) return;
@@ -527,9 +578,20 @@ export default function ChatScreen({ onOpenDrawer, onOpenMenu, onToggleChatSide,
         }
         const data = await res.json();
         if (data.session_id) onSessionIdChange(data.session_id);
+        /* Mode otomatis: backend bisa merutekan pertanyaan ke pencarian
+           web atau dokumen tanpa chip menyala. Sumbernya disimpan sama
+           seperti mode chip manual, plus penanda rute agar tampil label
+           halus "dari pencarian web" / "dari dokumen" di bawah jawaban. */
         setMessages((m) => [
           ...m,
-          { role: "asisten", text: data.reply || "(backend tidak mengembalikan balasan)", waktu: Date.now() },
+          {
+            role: "asisten",
+            text: data.reply || "(backend tidak mengembalikan balasan)",
+            waktu: Date.now(),
+            sumberWeb: data.sumber_web || [],
+            sumberDokumen: data.sumber_dokumen || [],
+            ruteOtomatis: data.rute && data.rute !== "chat" ? data.rute : null,
+          },
         ]);
       }
     } catch (err) {
@@ -861,6 +923,13 @@ export default function ChatScreen({ onOpenDrawer, onOpenMenu, onToggleChatSide,
                         daftar, tautan, tabel) — bukan teks mentah
                         bertanda ** seperti sebelumnya (issue #44). */}
                     {renderMarkdown(m.text)}
+                    {/* Penanda rute mode otomatis: jawaban ini dicarikan
+                        backend sendiri ke web/dokumen tanpa chip menyala. */}
+                    {m.ruteOtomatis && (
+                      <div className="mt-2 text-[12px] text-gray-500">
+                        {m.ruteOtomatis === "web" ? "dari pencarian web" : "dari dokumen"}
+                      </div>
+                    )}
                     {/* Sumber jawaban RAG: nama berkas + skor relevansi,
                         supaya jawaban bisa dilacak ke dokumennya. */}
                     {m.sumberDokumen && m.sumberDokumen.length > 0 && (
@@ -1148,11 +1217,11 @@ export default function ChatScreen({ onOpenDrawer, onOpenMenu, onToggleChatSide,
             disabled={!!unggahDokumenProses}
             className="w-9 h-9 rounded-full hover:bg-white/10 flex items-center justify-center text-gray-300 shrink-0 disabled:opacity-50"
             aria-label="Unggah dokumen untuk ditanyakan"
-            title="Unggah dokumen (.txt, .md, .pdf) untuk ditanyakan"
+            title="Unggah dokumen (.txt, .md, .pdf, .docx) untuk ditanyakan"
           >
             <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20" /><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z" /></svg>
           </button>
-          <input ref={dokumenInputRef} type="file" accept=".txt,.md,.pdf" className="hidden" onChange={pilihDokumenRag} />
+          <input ref={dokumenInputRef} type="file" accept=".txt,.md,.pdf,.docx" className="hidden" onChange={pilihDokumenRag} />
           <input
             value={draft}
             onChange={(e) => setDraft(e.target.value)}

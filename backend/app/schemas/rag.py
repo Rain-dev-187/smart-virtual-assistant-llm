@@ -27,3 +27,6 @@ class RagStatusResponse(BaseModel):
     jumlah_potongan: int
     mode_pencarian: str
     folder_dokumen: str
+    # Nama unggahan terakhir (persisten di folder dokumen), atau None
+    # bila belum ada unggahan yang tercatat.
+    dokumen_terakhir: str | None = None

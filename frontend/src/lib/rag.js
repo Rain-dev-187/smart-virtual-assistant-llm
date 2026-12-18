@@ -39,7 +39,7 @@ export async function ambilStatusDokumen() {
   return bacaRespons(res, "Gagal mengambil status dokumen");
 }
 
-// POST /api/rag/upload — unggah satu dokumen .txt/.md/.pdf (maks 20 MB).
+// POST /api/rag/upload — unggah satu dokumen .txt/.md/.pdf/.docx (maks 20 MB).
 // Backend mengindeks ulang (PDF hasil pindai di-OCR, bisa puluhan detik),
 // jadi pemanggil wajib menampilkan indikator memproses selama menunggu.
 // Kembalikan status indeks terbaru (dokumen, jumlah_potongan, ...).

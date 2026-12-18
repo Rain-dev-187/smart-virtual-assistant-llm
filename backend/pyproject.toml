@@ -3,3 +3,13 @@
 # adalah pola resmi FastAPI, bukan kesalahan.
 [tool.ruff.lint]
 ignore = ["B008"]
+
+# Konfigurasi coverage (pytest-cov): ukur cakupan paket app saja,
+# folder tests tidak ikut dihitung, tampilkan baris yang belum teruji.
+[tool.coverage.run]
+source = ["app"]
+omit = ["tests/*", "*/tests/*"]
+
+[tool.coverage.report]
+show_missing = true
+skip_covered = false

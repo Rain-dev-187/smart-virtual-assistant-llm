@@ -30,6 +30,12 @@ Test:
 pytest tests/ -v
 ```
 
+Test dengan laporan cakupan kode (coverage):
+
+```bat
+python -m pytest --cov=app --cov-report=term-missing
+```
+
 ## Fitur avatar VITY
 
 Avatar bisa diganti user dan dianimasikan. Saat ada progress berjalan

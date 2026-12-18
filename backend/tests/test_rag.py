@@ -280,3 +280,142 @@ def test_isi_dokumen_ini_dari_unggahan_terakhir(monkeypatch):
     isi = r2.json()
     assert isi["sumber"][0]["sumber"] == "laporan-kopi.txt"
     assert "Kopi Keranjang" in isi["jawaban"]
+
+
+# Membuat berkas .docx minimal (ZIP berisi word/document.xml) dengan
+# paragraf yang diberikan, meniru dokumen Word sungguhan tanpa
+# dependensi python-docx.
+def _docx_bytes(paragraf: list[str]) -> bytes:
+    import io
+    import zipfile
+    from xml.sax.saxutils import escape
+
+    isi_paragraf = "".join(
+        f"<w:p><w:r><w:t>{escape(teks)}</w:t></w:r></w:p>" for teks in paragraf
+    )
+    document_xml = (
+        '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+        '<w:document xmlns:w="http://schemas.openxmlformats.org/'
+        'wordprocessingml/2006/main"><w:body>'
+        f"{isi_paragraf}</w:body></w:document>"
+    )
+    penyangga = io.BytesIO()
+    with zipfile.ZipFile(penyangga, "w") as arsip:
+        arsip.writestr("word/document.xml", document_xml)
+    return penyangga.getvalue()
+
+
+# Tes: teks .docx diekstrak per paragraf dengan zipfile+XML bawaan.
+def test_baca_teks_docx():
+    data = _docx_bytes([
+        "Laporan WargaKu: iuran kas Rp25.000 per bulan.",
+        "Jadwal ronda malam bergiliran tiap RT.",
+    ])
+    teks = baca_teks("laporan.docx", data)
+    assert "iuran kas Rp25.000" in teks
+    assert "Jadwal ronda" in teks
+
+
+# Tes: berkas .docx rusak ditolak jelas, bukan diam-diam kosong.
+def test_unggah_docx_rusak_ditolak():
+    r = client.post(
+        "/api/rag/upload", files={"file": ("rusak.docx", b"bukan zip sama sekali")}
+    )
+    assert r.status_code == 400
+    assert "tidak valid" in r.json()["detail"]
+
+
+# Tes: unggah .docx langsung terindeks dan "isi nya apa saja" sesudah
+# unggah dijawab dari dokumen .docx itu, bukan dokumen lama
+# (kegagalan video demo 17 Des 2026: .docx diam-diam tidak terindeks
+# dan frasa "isi nya apa saja" tidak dikenali).
+def test_unggah_docx_dan_isi_nya_apa_saja(monkeypatch):
+    monkeypatch.setattr(
+        rag_service.llm, "generate_reply", lambda pesan: ("stub", "stub")
+    )
+    r = client.post(
+        "/api/rag/upload",
+        files={
+            "file": (
+                "laporan-wargaku.docx",
+                _docx_bytes([
+                    "Laporan WargaKu: langganan Rp500.000 per RT per tahun, "
+                    "iuran kas warga Rp25.000 per bulan."
+                ]),
+            )
+        },
+    )
+    assert r.status_code == 200
+    assert r.json()["jumlah_dokumen"] == 3
+    assert r.json()["dokumen_terakhir"] == "laporan-wargaku.docx"
+    for pertanyaan in ("isi nya apa saja", "isinya apa?", "isi apa saja"):
+        r2 = client.post("/api/rag/query", json={"pertanyaan": pertanyaan})
+        isi = r2.json()
+        assert isi["sumber"], pertanyaan
+        assert all(
+            s["sumber"] == "laporan-wargaku.docx" for s in isi["sumber"]
+        ), pertanyaan
+        assert "WargaKu" in isi["jawaban"], pertanyaan
+
+
+# Tes: jalan pintas dokumen terakhir menjadikan dokumen itu konteks
+# utama prompt LLM (namanya disebut) dan tidak menempel potongan
+# dokumen lama yang tidak berhubungan.
+def test_prompt_dokumen_terakhir_konteks_utama(monkeypatch):
+    prompt_tertangkap = {}
+
+    # Pengganti LLM yang mencatat prompt untuk diperiksa isinya.
+    def llm_pencatat(pesan):
+        prompt_tertangkap["pesan"] = pesan
+        return ("Isinya soal WargaKu.", "llm")
+
+    monkeypatch.setattr(rag_service.llm, "generate_reply", llm_pencatat)
+    r = client.post(
+        "/api/rag/upload",
+        files={
+            "file": (
+                "laporan-wargaku.docx",
+                _docx_bytes(["Laporan WargaKu: iuran kas Rp25.000 per bulan."]),
+            )
+        },
+    )
+    assert r.status_code == 200
+    r2 = client.post(
+        "/api/rag/query", json={"pertanyaan": "isi nya apa saja"}
+    )
+    assert r2.json()["mode"] == "rag-llm"
+    prompt = prompt_tertangkap["pesan"]
+    assert "DOKUMEN UTAMA YANG DIMAKSUD PENGGUNA: laporan-wargaku.docx" in prompt
+    # Potongan dokumen lama tidak ikut sebagai konteks.
+    assert "Kopi Keranjang mempunyai" not in prompt
+    assert "FastAPI untuk backend" not in prompt
+    assert all(
+        s["sumber"] == "laporan-wargaku.docx" for s in r2.json()["sumber"]
+    )
+
+
+# Tes: dokumen_terakhir selamat dari pembuatan ulang layanan
+# (meniru restart backend) karena tersimpan sebagai metadata di
+# folder dokumen, dan "isinya apa" tetap dijawab dari dokumen itu.
+def test_dokumen_terakhir_selamat_restart(monkeypatch):
+    monkeypatch.setattr(
+        rag_service.llm, "generate_reply", lambda pesan: ("stub", "stub")
+    )
+    r = client.post(
+        "/api/rag/upload",
+        files={
+            "file": (
+                "catatan-baru.txt",
+                b"Catatan baru: rapat RT diadakan Sabtu malam pukul 19.30.",
+            )
+        },
+    )
+    assert r.status_code == 200
+    layanan_baru = rag_service.LayananRAG()
+    assert layanan_baru.dokumen_terakhir == "catatan-baru.txt"
+    layanan_baru.muat_ulang()
+    assert layanan_baru.dokumen_terakhir == "catatan-baru.txt"
+    hasil = layanan_baru.jawab("isinya apa", top_k=3)
+    assert hasil["sumber"]
+    assert all(s["sumber"] == "catatan-baru.txt" for s in hasil["sumber"])
+    assert "rapat RT" in hasil["jawaban"]
