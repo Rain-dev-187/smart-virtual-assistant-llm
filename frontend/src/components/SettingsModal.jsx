@@ -4,7 +4,7 @@ import Umum from "./Umum";
 import Konektor from "./Konektor";
 import Izin from "./Izin";
 import KontrolData from "./KontrolData";
-import { Dompet, Saluran, Bantuan, InfoHukum, Perangkat } from "./SmallScreens";
+import { Dompet, Saluran, Bantuan, InfoHukum, Perangkat, PenyimpananAman } from "./SmallScreens";
 
 const SECTIONS = [
   { key: "umum", icon: I.gear, title: "Umum" },
@@ -89,14 +89,7 @@ export default function SettingsModal({ onClose, onLogout }) {
       case "dompet":
         return <Dompet {...p} />;
       case "kredensial":
-        return (
-          <div className="p-5">
-            <p className="text-gray-400 text-[15px] leading-relaxed">
-              Kredensial Anda disimpan terenkripsi di brankas aman perangkat ini dan tidak pernah
-              dibagikan tanpa izin Anda.
-            </p>
-          </div>
-        );
+        return <PenyimpananAman {...p} />;
       case "izin":
         return <Izin {...p} />;
       case "saluran":
@@ -153,7 +146,7 @@ export default function SettingsModal({ onClose, onLogout }) {
       <div className="absolute inset-0 bg-black/70" onClick={onClose} />
       <div
         ref={panelRef}
-        className="relative w-full md:max-w-4xl h-[80vh] bg-card rounded-t-3xl md:rounded-3xl flex flex-col overflow-hidden shadow-2xl animate-pop-in"
+        className="pengaturan relative w-full md:max-w-4xl h-[80vh] bg-card rounded-t-3xl md:rounded-3xl flex flex-col overflow-hidden shadow-2xl animate-pop-in"
         style={{
           transform: dragY ? `translateY(${dragY}px)` : undefined,
           transition: dragging ? "none" : "transform 200ms ease-out",
@@ -201,7 +194,10 @@ export default function SettingsModal({ onClose, onLogout }) {
               </svg>
             </button>
           </div>
-          <div className="flex-1 overflow-y-auto no-scrollbar py-2">{renderContent()}</div>
+          {/* key per bagian: isi berganti dengan transisi masuk halus. */}
+          <div key={section} className="halaman-pengaturan flex-1 overflow-y-auto no-scrollbar py-2">
+            {renderContent()}
+          </div>
         </div>
         </div>
       </div>

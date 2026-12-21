@@ -299,3 +299,43 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .geser-dari-kiri, .geser-dari-kanan { animation: none; }
 }
+
+/* ===== Animasi klik Pengaturan (2026-12-22) =====
+   Semua tombol/baris di dalam .pengaturan merespons tekanan dengan cara
+   yang sama: mengecil halus ke 0,97 dan sedikit lebih terang (sorotan
+   lembut pengganti ripple), lalu kembali. Durasi 150ms agar terasa hidup
+   tanpa memperlambat interaksi. Perpindahan halaman Pengaturan memakai
+   .halaman-pengaturan: pudar + geser naik tipis 180ms. */
+.pengaturan button {
+  transition: transform 150ms ease, filter 150ms ease, background-color 150ms ease;
+  -webkit-tap-highlight-color: transparent;
+}
+.pengaturan button:active:not(:disabled) {
+  transform: scale(0.97);
+  filter: brightness(1.25);
+}
+@keyframes halaman-pengaturan-masuk {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+.halaman-pengaturan {
+  animation: halaman-pengaturan-masuk 180ms ease-out;
+}
+@media (prefers-reduced-motion: reduce) {
+  .pengaturan button {
+    transition: none;
+  }
+  .pengaturan button:active:not(:disabled) {
+    transform: none;
+    filter: none;
+  }
+  .halaman-pengaturan {
+    animation: none;
+  }
+}

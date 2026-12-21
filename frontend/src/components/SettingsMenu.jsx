@@ -43,7 +43,7 @@ const ITEMS = [
 
 export function SettingsSheet({ onBack, onOpen, onLogout }) {
   return (
-    <div>
+    <div className="pengaturan halaman-pengaturan">
       <SheetHeader title="Pengaturan" onBack={onBack} />
       {ITEMS.map((it) => (
         <MenuRow

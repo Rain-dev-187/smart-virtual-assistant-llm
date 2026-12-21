@@ -31,9 +31,49 @@ const apiHeaders = () => {
 };
 
 export default function KontrolData({ onBack, bare = false }) {
-  const [bantu, setBantu] = useState(true);
+  /* Pilihan bantu sempurnakan tersimpan di perangkat ini. */
+  const [bantu, setBantuState] = useState(() => {
+    try {
+      return localStorage.getItem("vity_bantu_sempurnakan") !== "0";
+    } catch {
+      return true;
+    }
+  });
+  const setBantu = (v) => {
+    setBantuState(v);
+    try {
+      localStorage.setItem("vity_bantu_sempurnakan", v ? "1" : "0");
+    } catch {
+      /* abaikan */
+    }
+  };
   const [busy, setBusy] = useState(null); // null | "unduh" | "reset"
   const [status, setStatus] = useState(null); // { kind: "ok" | "error" | "info", text }
+  const [pelajari, setPelajari] = useState(false);
+  const [impor, setImpor] = useState(false);
+
+  /* Membaca berkas ekspor data VITY (JSON) dan memeriksa isinya. Belum ada
+     endpoint impor di backend, jadi berkas hanya diperiksa dan ringkasannya
+     ditampilkan, tidak dikirim ke mana pun. */
+  const bacaImpor = async (e) => {
+    const berkas = e.target.files?.[0];
+    e.target.value = "";
+    if (!berkas) return;
+    try {
+      const data = JSON.parse(await berkas.text());
+      const jumlah = Array.isArray(data.messages) ? data.messages.length : null;
+      if (jumlah === null) throw new Error("format");
+      setStatus({
+        kind: "info",
+        text: `Berkas "${berkas.name}" terbaca: ${jumlah} pesan riwayat obrolan. Impor ke server belum tersedia di VITY, jadi berkas ini belum diterapkan dan tidak dikirim ke mana pun.`,
+      });
+    } catch {
+      setStatus({
+        kind: "error",
+        text: "Berkas tidak terbaca. Pilih berkas JSON hasil Unduh data agen Anda dari halaman ini.",
+      });
+    }
+  };
 
   /* Unduh riwayat chat sesi ini sebagai file JSON */
   const unduhData = async () => {
@@ -130,7 +170,25 @@ export default function KontrolData({ onBack, bare = false }) {
           <p className="text-gray-400 text-[15px] mt-1 leading-relaxed">
             Pelajari tentang langkah-langkah yang kami ambil untuk menjaga informasi Anda tetap privat dan aman.
           </p>
-          <button className="text-accent text-[16px] mt-1">Pelajari selengkapnya</button>
+          <button onClick={() => setPelajari(!pelajari)} className="text-accent text-[16px] mt-1">
+            Pelajari selengkapnya
+          </button>
+          {pelajari && (
+            <div className="text-gray-300 text-[15px] mt-2 leading-relaxed space-y-2">
+              <p>
+                VITY adalah demo yang berjalan lokal. Riwayat obrolan dan
+                dokumen unggahan tersimpan di komputer tempat VITY berjalan,
+                token konektor Google disimpan di server dan tidak
+                ditampilkan, dan kunci API tidak dikirim ke peramban Anda.
+              </p>
+              <p>
+                Agar dapat menjawab, pesan Anda dikirim ke penyedia model
+                bahasa melalui API, dan pertanyaan pencarian web dikirim ke
+                Tavily. Rincian lengkapnya ada di Pengaturan → Info hukum →
+                Kebijakan Privasi VITY.
+              </p>
+            </div>
+          )}
         </div>
       </div>
 
@@ -144,12 +202,40 @@ export default function KontrolData({ onBack, bare = false }) {
       </p>
 
       <div className="mx-4 mt-4 bg-card2 rounded-3xl divide-y divide-white/5">
-        <button className="w-full flex items-center justify-between p-5 text-[17px]">
-          Impor memori
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#666" strokeWidth="2.2" strokeLinecap="round">
-            <polyline points="9 18 15 12 9 6" />
-          </svg>
-        </button>
+        <div>
+          <button
+            onClick={() => setImpor(!impor)}
+            className="w-full flex items-center justify-between p-5 text-[17px]"
+          >
+            Impor memori
+            <svg
+              width="18"
+              height="18"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="#666"
+              strokeWidth="2.2"
+              strokeLinecap="round"
+              className="transition-transform"
+              style={{ transform: impor ? "rotate(90deg)" : "none" }}
+            >
+              <polyline points="9 18 15 12 9 6" />
+            </svg>
+          </button>
+          {impor && (
+            <div className="px-5 pb-5 text-[15px] text-gray-300 leading-relaxed">
+              <p>
+                Pilih berkas JSON hasil Unduh data agen Anda. Berkas akan
+                diperiksa di perangkat ini; impor ke server belum tersedia
+                di VITY, jadi isinya belum diterapkan.
+              </p>
+              <label className="inline-block mt-3 px-5 py-2.5 rounded-full bg-accent text-[var(--vity-on-accent,white)] text-[15px] font-medium cursor-pointer">
+                Pilih berkas
+                <input type="file" accept=".json,application/json" className="hidden" onChange={bacaImpor} />
+              </label>
+            </div>
+          )}
+        </div>
         <button
           onClick={unduhData}
           disabled={busy !== null}

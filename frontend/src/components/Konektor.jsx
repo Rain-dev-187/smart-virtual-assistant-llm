@@ -132,6 +132,8 @@ export default function Konektor({ onBack, bare = false }) {
   const [mintaEmailUntuk, setMintaEmailUntuk] = useState(null);
   // Layanan yang sedang sibuk menghubungkan/memutuskan (null = tidak ada).
   const [sibukUntuk, setSibukUntuk] = useState(null);
+  // Bagian daftar yang dibuka penuh lewat "See all" (judul bagian).
+  const [seksiTerbuka, setSeksiTerbuka] = useState({});
 
   // Memuat ulang status semua layanan asli dari backend untuk email ini.
   async function muatStatus(emailDipakai = email) {
@@ -366,10 +368,20 @@ export default function Konektor({ onBack, bare = false }) {
             <div key={s.title}>
               <div className="flex items-center justify-between pr-4">
                 <SectionTitle>{s.title}</SectionTitle>
-                <button className="text-gray-400 text-[15px] mt-6">See all ›</button>
+                {/* Buka/tutup daftar penuh bagian ini (awal: 3 teratas). */}
+                {s.items.length > 3 && (
+                  <button
+                    onClick={() =>
+                      setSeksiTerbuka((p) => ({ ...p, [s.title]: !p[s.title] }))
+                    }
+                    className="text-gray-400 text-[15px] mt-6"
+                  >
+                    {seksiTerbuka[s.title] ? "Sembunyikan ›" : "See all ›"}
+                  </button>
+                )}
               </div>
               <div className="mx-4 bg-card2 rounded-3xl divide-y divide-white/5">
-                {s.items.map((it) => {
+                {(seksiTerbuka[s.title] ? s.items : s.items.slice(0, 3)).map((it) => {
                   const kunci = NAMA_KE_LAYANAN[it.name];
                   return (
                     <div key={it.name}>
