@@ -95,7 +95,7 @@ function OtpBoxes({ value, onChange, error }) {
 }
 
 /* ---------- Layar utama ---------- */
-export default function AuthScreen({ onSuccess }) {
+export default function AuthScreen({ onSuccess, onKembali }) {
   const [step, setStep] = useState("identitas"); // identitas | otp-login | otp-daftar
   const [identifier, setIdentifier] = useState("");
   const [code, setCode] = useState("");
@@ -179,31 +179,36 @@ export default function AuthScreen({ onSuccess }) {
 
   // Panel sambutan berisi logo, judul, dan ajakan berpindah mode.
   const panelSambutan = (
-    <section className={`relative flex flex-col items-center justify-center overflow-hidden bg-[rgba(12,17,11,0.93)] px-2.5 py-6 text-center sm:bg-transparent sm:px-10 sm:py-10 ${mode === "daftar" ? "geser-dari-kiri" : "geser-dari-kanan"}`}>
-      <img src="/logo-vity.svg" alt="Logo VITY" width="92" height="92" className="h-14 w-14 sm:h-[92px] sm:w-[92px] drop-shadow-[0_14px_34px_rgba(216,224,74,.35)]" />
+    <section className={`relative flex flex-col items-center justify-center overflow-hidden bg-[rgba(12,17,11,0.93)] px-2.5 py-6 text-center sm:bg-[rgba(10,15,11,0.72)] sm:px-10 sm:py-10 sm:backdrop-blur-sm ${mode === "daftar" ? "geser-dari-kiri" : "geser-dari-kanan"}`}>
+      {/* Logo bisa diklik untuk kembali ke beranda */}
+      <button onClick={onKembali} aria-label="Kembali ke beranda" className="rounded-2xl transition hover:opacity-85 active:scale-[0.98]">
+        <img src="/logo-vity.svg" alt="Logo VITY" width="92" height="92" className="h-14 w-14 sm:h-[92px] sm:w-[92px] drop-shadow-[0_14px_34px_rgba(216,224,74,.35)]" />
+      </button>
       <h1 className="mt-4 text-[18px] font-semibold leading-[1.25] tracking-tight sm:mt-5 sm:text-[38px]">
         <span className="sm:hidden">Selamat datang</span>
         <span className="hidden sm:inline">{mode === "daftar" ? "Selamat datang" : "Selamat datang kembali"}</span>
         <span className="block font-serif font-normal italic text-[#eef0bd]">di VITY</span>
       </h1>
-      <p className="mt-3 hidden max-w-sm text-[15px] leading-relaxed sm:mt-4 sm:block text-[#f0e9da]/65">
+      <p className="mt-3 hidden max-w-sm text-[15px] leading-relaxed sm:mt-4 sm:block text-[#d4d4d4]">
         {mode === "daftar"
           ? "Buat akun tanpa kata sandi, cukup email atau nomor ponsel dan kode OTP."
           : "Masuk tanpa kata sandi, cukup email atau nomor ponsel dan kode OTP."}
       </p>
       <div className="mt-6 hidden flex-wrap justify-center gap-2 sm:flex text-[12.5px] text-[#f4efe2]/80">
-        <span className="rounded-full border border-[#f7f2e7]/10 bg-[#10150f]/80 px-3.5 py-1.5 backdrop-blur">Chat AI</span>
-        <span className="rounded-full border border-[#f7f2e7]/10 bg-[#10150f]/80 px-3.5 py-1.5 backdrop-blur">Tanya dokumen</span>
-        <span className="rounded-full border border-[#f7f2e7]/10 bg-[#10150f]/80 px-3.5 py-1.5 backdrop-blur">Cari web</span>
-        <span className="rounded-full border border-[#f7f2e7]/10 bg-[#10150f]/80 px-3.5 py-1.5 backdrop-blur">Kalender &amp; Drive</span>
+        <span className="rounded-full border border-[#f7f2e7]/10 bg-black/60 px-3.5 py-1.5 backdrop-blur-sm">Chat AI</span>
+        <span className="rounded-full border border-[#f7f2e7]/10 bg-black/60 px-3.5 py-1.5 backdrop-blur-sm">Tanya dokumen</span>
+        <span className="rounded-full border border-[#f7f2e7]/10 bg-black/60 px-3.5 py-1.5 backdrop-blur-sm">Cari web</span>
+        <span className="rounded-full border border-[#f7f2e7]/10 bg-black/60 px-3.5 py-1.5 backdrop-blur-sm">Kalender &amp; Drive</span>
       </div>
-      <button
-        onClick={gantiMode}
-        className="mt-6 min-h-12 whitespace-nowrap rounded-full border border-[#d8e04a]/60 bg-[#0a0f0b]/60 px-4 py-2 text-[13px] leading-none sm:mt-8 sm:h-12 sm:px-7 sm:py-0 sm:text-[15px] font-semibold text-[#eef0bd] transition hover:bg-[#d8e04a]/15 active:scale-[0.99]"
-      >
-        <span className="sm:hidden">{mode === "daftar" ? "Masuk" : "Buat akun"}</span>
-        <span className="hidden sm:inline">{mode === "daftar" ? "Sudah punya akun? Masuk" : "Belum punya akun? Buat akun"}</span>
-      </button>
+      <p className="mt-6 text-[15px] text-[#d4d4d4] sm:mt-8">
+        {mode === "daftar" ? "Sudah punya akun? " : "Belum punya akun? "}
+        <button
+          onClick={gantiMode}
+          className="inline-flex min-h-12 items-center font-semibold text-[#d8e04a] underline underline-offset-4 transition hover:text-[#e8ef77]"
+        >
+          {mode === "daftar" ? "Masuk" : "Buat akun"}
+        </button>
+      </p>
     </section>
   );
 
@@ -325,8 +330,18 @@ export default function AuthScreen({ onSuccess }) {
       {/* Cahaya lembut kuning kapur dan tembaga di bagian atas layar HP */}
       <div className="pointer-events-none absolute left-1/2 top-[-190px] h-[370px] w-[580px] -translate-x-1/2 rounded-full bg-[radial-gradient(ellipse_at_center,rgba(216,224,74,0.17),rgba(196,123,74,0.08)_44%,transparent_72%)] blur-2xl" aria-hidden="true" />
       <header className="relative flex items-center justify-center gap-3">
-        <img src="/logo-vity.svg" alt="Logo VITY" width="44" height="44" className="h-11 w-11 drop-shadow-[0_8px_22px_rgba(216,224,74,.35)]" />
-        <span className="font-serif text-[30px] font-semibold leading-none tracking-tight">VITY</span>
+        {/* Tombol kembali ke beranda di pojok kiri atas layar HP */}
+        <button
+          onClick={onKembali}
+          aria-label="Kembali ke beranda"
+          className="absolute left-0 flex h-11 items-center gap-1 rounded-full border border-[#f7f2e7]/12 bg-black/60 px-3.5 text-[13.5px] font-medium backdrop-blur-sm transition active:scale-95"
+        >
+          &#8592; Kembali
+        </button>
+        <button onClick={onKembali} aria-label="Kembali ke beranda" className="flex items-center gap-3 transition hover:opacity-85 active:scale-[0.98]">
+          <img src="/logo-vity.svg" alt="Logo VITY" width="44" height="44" className="h-11 w-11 drop-shadow-[0_8px_22px_rgba(216,224,74,.35)]" />
+          <span className="font-serif text-[30px] font-semibold leading-none tracking-tight">VITY</span>
+        </button>
       </header>
 
       <div
@@ -484,12 +499,26 @@ export default function AuthScreen({ onSuccess }) {
     <div className="relative h-full overflow-y-auto overflow-x-hidden bg-[#0a0f0b] text-[#f7f2e7]">
       <Suspense fallback={null}><LatarFinlytic /></Suspense>
       {/* Lapisan peredup agar panel tetap terbaca di depan Bumi */}
-      <div className="pointer-events-none absolute inset-0 bg-[#0a0f0b]/90 sm:bg-[#0a0f0b]/45" aria-hidden="true" />
+      <div className="pointer-events-none absolute inset-0 bg-[#0a0f0b]/90 sm:bg-[#0a0f0b]/55" aria-hidden="true" />
+      {/* Vignette radial di tengah agar teks panel tidak bertabrakan dengan titik globe */}
+      <div
+        className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_75%_60%_at_50%_45%,rgba(10,15,11,0.82),rgba(10,15,11,0.45)_58%,transparent_82%)]"
+        aria-hidden="true"
+      />
       {renderTampilanHp()}
       <div className="relative mx-auto hidden min-h-full w-full max-w-6xl items-center px-8 py-6 sm:flex">
         {/* Split dua sisi di desktop: buat akun sambutan di kiri, masuk formulir di kiri */}
+        <div className="relative w-full">
+        {/* Tombol kembali ke beranda di pojok kiri atas kartu */}
+        <button
+          onClick={onKembali}
+          className="absolute left-4 top-4 z-10 flex h-11 items-center gap-1.5 rounded-full border border-[#f7f2e7]/12 bg-black/60 px-4 text-[13.5px] font-medium backdrop-blur-sm transition hover:bg-black/75 active:scale-95"
+        >
+          &#8592; Kembali
+        </button>
         <div key={mode} className={`grid w-full ${mode === "daftar" ? "grid-cols-[36%_64%]" : "grid-cols-[64%_36%]"} overflow-hidden rounded-[30px] border border-[#f7f2e7]/10 shadow-[0_30px_90px_rgba(196,123,74,.26)] md:grid-cols-2`}>
           {mode === "daftar" ? <>{panelSambutan}{panelFormulir}</> : <>{panelFormulir}{panelSambutan}</>}
+        </div>
         </div>
       </div>
       <p className="relative pb-4 text-center text-[12px] text-[#e7dfcf]/40">Cepet Lancar Dan Plong</p>

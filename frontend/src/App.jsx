@@ -397,7 +397,7 @@ function AppInner() {
     return (
       <div className="h-full bg-[#0b0e14]">
         {tampilLogin ? (
-          <AuthScreen onSuccess={handleAuthSuccess} />
+          <AuthScreen onSuccess={handleAuthSuccess} onKembali={() => setTampilLogin(false)} />
         ) : (
           <Suspense fallback={<div className="h-full bg-[#0b0e14]" />}>
             <LandingPage onMasuk={() => setTampilLogin(true)} />

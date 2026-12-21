@@ -34,12 +34,13 @@ const LANGKAH = [
   "VITY menjawab dan mengingat percakapanmu.",
 ];
 
-// Contoh aktivitas pada panel pratinjau, bukan data asli.
-const AKTIVITAS = [
-  { label: "Chat AI", isi: "Ringkasan materi kuliah minggu ini", status: "Selesai" },
-  { label: "Tanya Dokumen", isi: "Jawaban dari berkas tugas dengan sumbernya", status: "Selesai" },
-  { label: "Cari Web", isi: "Info terbaru lengkap dengan tautan sumber", status: "Selesai" },
-  { label: "Kalender", isi: "Jadwal kuliah dan pengingat berikutnya", status: "Terhubung" },
+// Poin kisi-kisi pada contoh percakapan panel pratinjau, bukan data asli.
+const POIN_KISI = [
+  "Pengertian dan komponen sistem informasi",
+  "Peran SI dalam pengambilan keputusan",
+  "Jenis-jenis sistem informasi di organisasi",
+  "Siklus pengembangan sistem (SDLC)",
+  "Keamanan dan etika dalam sistem informasi",
 ];
 
 // Panel dashboard pratinjau bergaya Finlytic dengan label contoh tampilan.
@@ -62,7 +63,7 @@ function PanelDashboard() {
               key={f.judul}
               className={`mb-2 rounded-xl px-3.5 py-2.5 text-sm ${
                 i === 0
-                  ? "bg-[#d8e04a]/16 font-medium text-[#f2f0c9]"
+                  ? "bg-[#d8e04a]/14 font-medium text-[#f2f0c9] shadow-[inset_3px_0_0_#d8e04a]"
                   : "text-[#e7dfcf]/55"
               }`}
             >
@@ -80,21 +81,34 @@ function PanelDashboard() {
             </div>
             <span className="text-sm text-[#d8e04a]">● Aktif</span>
           </div>
-          <div className="mt-6 space-y-3">
-            {AKTIVITAS.map((a) => (
-              <div
-                key={a.label}
-                className="flex items-center justify-between gap-4 overflow-hidden rounded-2xl border border-[#f7f2e7]/[0.08] bg-[#f7f2e7]/[0.035] px-4 py-3.5"
-              >
-                <div className="min-w-0 flex-1">
-                  <p className="text-sm font-medium">{a.label}</p>
-                  <p className="max-w-[52vw] truncate text-[13px] text-[#e7dfcf]/50 sm:max-w-none">{a.isi}</p>
-                </div>
-                <span className="shrink-0 rounded-full bg-[#d8e04a]/14 px-3 py-1 text-[11px] font-medium text-[#eef0bd]">
-                  {a.status}
+          {/* Simulasi percakapan nyata sebagai contoh tampilan */}
+          <div className="mt-6 space-y-4">
+            <div className="flex justify-end">
+              <p className="max-w-[85%] rounded-2xl rounded-br-md bg-[#d8e04a] px-4 py-3 text-[14px] font-medium leading-relaxed text-[#171a0b] sm:max-w-[70%]">
+                Rangkum PDF Bab 4 Sistem Informasi dan buatkan 5 poin kisi-kisi UAS.
+              </p>
+            </div>
+            <div className="max-w-[92%] rounded-2xl rounded-bl-md border border-[#f7f2e7]/[0.08] bg-[#f7f2e7]/[0.04] px-4 py-3.5 sm:max-w-[82%]">
+              <p className="text-[12px] font-semibold uppercase tracking-[0.14em] text-[#d8e04a]">VITY</p>
+              <p className="mt-1.5 text-[14px] leading-relaxed text-[#f4efe2]/90">
+                Bab 4 membahas bagaimana sistem informasi membantu organisasi
+                mengambil keputusan, dari pengumpulan data sampai laporan untuk
+                manajemen. Ini 5 poin kisi-kisi UAS-nya:
+              </p>
+              <ol className="mt-2.5 list-decimal space-y-1 pl-5 text-[13.5px] leading-relaxed text-[#e5e5e5]">
+                {POIN_KISI.map((poin) => (
+                  <li key={poin}>{poin}</li>
+                ))}
+              </ol>
+              <div className="mt-3.5 flex flex-wrap gap-2">
+                <span className="rounded-full border border-[#c47b4a]/45 bg-[#c47b4a]/12 px-3 py-1 text-[11.5px] font-medium text-[#e8bd98]">
+                  Sumber: Materi_Pertemuan_4.pdf
+                </span>
+                <span className="rounded-full border border-[#d8e04a]/35 bg-[#d8e04a]/10 px-3 py-1 text-[11.5px] font-medium text-[#eef0bd]">
+                  Pengingat otomatis: belajar Bab 4, Kamis 19.00
                 </span>
               </div>
-            ))}
+            </div>
           </div>
         </div>
       </div>
@@ -114,6 +128,11 @@ export default function LandingPage({ onMasuk }) {
   return (
     <div className="relative h-full overflow-y-auto overflow-x-hidden bg-[#0a0f0b] text-[#f7f2e7]">
       <Suspense fallback={null}><LatarFinlytic /></Suspense>
+      {/* Vignette gelap di belakang teks hero agar tetap terbaca */}
+      <div
+        className="pointer-events-none absolute inset-x-0 top-0 h-[860px] bg-[radial-gradient(ellipse_72%_48%_at_50%_34%,rgba(10,15,11,0.9),rgba(10,15,11,0.58)_55%,transparent_80%)]"
+        aria-hidden="true"
+      />
 
       <div className="relative mx-auto flex min-h-full w-full max-w-6xl flex-col px-5 py-4 sm:px-8">
         {/* Bilah atas: logo dan tombol masuk */}
@@ -135,13 +154,13 @@ export default function LandingPage({ onMasuk }) {
 
         {/* Bagian utama: judul besar di depan bola dunia kuning kapur */}
         <main className="flex flex-1 flex-col items-center pt-12 text-center sm:pt-16">
-          <h1 className="rise-in max-w-3xl text-[38px] font-semibold leading-[1.1] tracking-tight sm:text-[58px]">
+          <h1 className="rise-in max-w-3xl text-[38px] font-semibold leading-[1.18] tracking-tight sm:text-[58px]">
             Asisten AI pribadi Anda.
-            <span className="block font-serif font-normal italic text-[#eef0bd]">
+            <span className="mt-2 block font-serif font-normal italic leading-[1.28] text-[#eef0bd]">
               Fokus pada kuliahmu.
             </span>
           </h1>
-          <p className="rise-in rise-in-1 mt-6 max-w-xl text-[16px] leading-relaxed text-[#f0e9da]/65 sm:text-[18px]">
+          <p className="rise-in rise-in-1 mt-7 max-w-xl text-[16px] leading-relaxed text-[#e5e5e5] sm:text-[18px]">
             Bertanya, membaca dokumen, mencari di web, dan mengurus jadwal
             dari satu tempat. Cepat, lancar, dan plong.
           </p>
@@ -159,7 +178,7 @@ export default function LandingPage({ onMasuk }) {
               Lihat fitur
             </button>
           </div>
-          <p className="mt-4 text-sm text-[#e7dfcf]/45">
+          <p className="mt-4 text-sm text-[#d4d4d4]">
             Tanpa kata sandi, cukup kode OTP
           </p>
 
