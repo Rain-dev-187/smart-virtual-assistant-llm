@@ -253,8 +253,9 @@ export default function LandingPage({ onMasuk }) {
               Lihat fitur
             </button>
           </div>
-          {/* Microcopy OTP disamakan persis di desktop dan HP */}
-          <p className="mt-6 text-sm leading-relaxed text-[#d4d4d4]">
+          {/* Microcopy OTP disamakan persis di desktop dan HP; latar gelap
+              blur tipis agar tetap terbaca di atas sayap buku partikel */}
+          <p className="mt-6 inline-block rounded-full bg-black/50 px-4 py-1.5 text-sm leading-relaxed text-[#e5e5e5] backdrop-blur-sm">
             Tanpa kata sandi, cukup kode OTP
           </p>
 
