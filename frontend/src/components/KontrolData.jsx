@@ -135,11 +135,12 @@ export default function KontrolData({ onBack, bare = false }) {
       </div>
 
       <div className="mx-4 mt-4 bg-card2 rounded-3xl p-5 flex items-center justify-between gap-4">
-        <span className="text-[17px]">Bantu sempurnakan model AI kami</span>
+        <span className="text-[17px]">Bantu sempurnakan VITY</span>
         <Toggle checked={bantu} onChange={setBantu} />
       </div>
       <p className="px-5 mt-2 text-gray-400 text-[14px] leading-relaxed">
-        Izinkan kami menggunakan interaksi Anda dengan VITY untuk mengembangkan dan menyempurnakan AI di Meta.
+        Pilihan ini tersimpan di perangkat ini saja. VITY tidak mengirim
+        interaksi Anda untuk melatih model.
       </p>
 
       <div className="mx-4 mt-4 bg-card2 rounded-3xl divide-y divide-white/5">

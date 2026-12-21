@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { SheetHeader, SectionTitle, ServiceTile } from "./ui";
+import LogoKonektor from "./logoKonektor";
 import {
   putuskanKalender,
   statusKalender,
@@ -52,49 +53,53 @@ const NAMA_KE_LAYANAN = {
   Gmail: "gmail",
 };
 
+// Kartu unggulan: latar ubin mengikuti warna mereknya, dan
+// logonya logo merek asli dari logoKonektor.jsx.
 const FEATURED = [
-  { name: "Gmail", desc: "Anda bisa memberikan akses baca saja atau…", tile: ["#fff", <span key="g" className="text-[#ea4335]">M</span>] },
-  { name: "Instagram", desc: "Ikuti kabar teman dan kreator yang Anda sukai", tile: ["linear-gradient(45deg,#f09433,#e6683c,#dc2743,#cc2366,#bc1888)", "📷"] },
-  { name: "Withings", desc: "Lacak berat badan, tekanan darah, wakt…", tile: ["#fff", "💙"] },
+  { name: "Gmail", desc: "Anda bisa memberikan akses baca saja atau…", tile: "#fff" },
+  { name: "Instagram", desc: "Ikuti kabar teman dan kreator yang Anda sukai", tile: "#fff" },
+  { name: "Withings", desc: "Lacak berat badan, tekanan darah, wakt…", tile: "#fff" },
 ];
 
+// Daftar konektor per bagian: latar ubin mengikuti warna mereknya
+// (putih untuk logo berwarna, warna merek untuk logo putih), dan
+// logonya logo merek asli dari logoKonektor.jsx.
 const SECTIONS = [
   {
     title: "Productivity",
     items: [
-      { name: "Google Kalender", icon: ["#fff", <span key="c" className="text-accent text-sm font-bold">31</span>] },
-      { name: "Google Drive", icon: ["#fff", "🔺"] },
-      { name: "Keuangan (Plaid)", icon: ["#0b2b3c", "▦"] },
-      { name: "Google Sheets", icon: ["#fff", <span key="s" className="text-[#0f9d58]">⊞</span>] },
-      { name: "Google Dokumen", icon: ["#fff", <span key="d" className="text-[#1a73e8]">🗎</span>] },
+      { name: "Google Kalender", icon: "#fff" },
+      { name: "Google Drive", icon: "#fff" },
+      { name: "Keuangan (Plaid)", icon: "#0b2b3c" },
+      { name: "Google Sheets", icon: "#fff" },
+      { name: "Google Dokumen", icon: "#fff" },
     ],
   },
   {
     title: "Social & Entertainment",
     items: [
-      { name: "Facebook", icon: ["#1877f2", "f"] },
-      { name: "Messenger", icon: ["#fff", <span key="m" className="text-[#0099ff]">💬</span>] },
-      { name: "Threads", icon: ["#000", <span key="t" className="border border-gray-500 rounded-full px-1">@</span>] },
-      { name: "Pesan Instagram", icon: ["linear-gradient(45deg,#f09433,#dc2743,#bc1888)", "✉"] },
-      { name: "Spotify", icon: ["#1db954", "♪"] },
+      { name: "Facebook", icon: "#1877f2" },
+      { name: "Messenger", icon: "#fff" },
+      { name: "Threads", icon: "#000" },
+      { name: "Pesan Instagram", icon: "#fff" },
+      { name: "Spotify", icon: "#fff" },
     ],
   },
   {
     title: "Health & Fitness",
     items: [
-      { name: "Peloton", icon: ["#fff", <span key="p" className="text-black">Ⓟ</span>] },
-      { name: "Function Health", icon: ["#f5e6d0", <span key="f" className="text-[#b06a2a]">◍</span>] },
-      { name: "HealthEx", icon: ["#ff9f1c", "⚡"] },
+      { name: "Peloton", icon: "#000" },
+      { name: "Function Health", icon: "#f5e6d0" },
+      { name: "HealthEx", icon: "#ff9f1c" },
     ],
   },
   {
     title: "Business",
     items: [
-      { name: "Pengelola Bisnis Meta", icon: ["#fff", <span key="b" className="text-[#0082fb]">∞</span>] },
-      { name: "GitHub", icon: ["#fff", <span key="g2" className="text-black">🐙</span>] },
-      { name: "Canva", icon: ["linear-gradient(135deg,#00c4cc,#7d2ae8)", "C"] },
-      { name: "Dropbox", icon: ["#fff", <span key="db" className="text-[#0061ff]">⧉</span>] },
-      { name: "Zoom", icon: ["#2d8cff", <span key="z" className="text-xs">zoom</span>] },
+      { name: "GitHub", icon: "#fff" },
+      { name: "Canva", icon: "linear-gradient(135deg,#00c4cc,#7d2ae8)" },
+      { name: "Dropbox", icon: "#fff" },
+      { name: "Zoom", icon: "#2d8cff" },
     ],
   },
 ];
@@ -301,7 +306,12 @@ export default function Konektor({ onBack, bare = false }) {
                 key={kunci}
                 className="bg-card2 rounded-2xl p-4 flex items-center justify-between"
               >
-                <span className="text-[16px]">{LAYANAN_ASLI[kunci].nama}</span>
+                <span className="flex items-center gap-3">
+                  <ServiceTile bg="#fff" size={40}>
+                    <LogoKonektor nama={LAYANAN_ASLI[kunci].nama} />
+                  </ServiceTile>
+                  <span className="text-[16px]">{LAYANAN_ASLI[kunci].nama}</span>
+                </span>
                 <button
                   onClick={() => putuskan(kunci)}
                   disabled={sibukUntuk !== null}
@@ -323,7 +333,7 @@ export default function Konektor({ onBack, bare = false }) {
               const kunci = NAMA_KE_LAYANAN[f.name];
               return (
                 <div key={f.name} className="bg-card2 rounded-3xl p-3 flex flex-col">
-                  <ServiceTile bg={f.tile[0]}>{f.tile[1]}</ServiceTile>
+                  <ServiceTile bg={f.tile}><LogoKonektor nama={f.name} /></ServiceTile>
                   <div className="mt-2 text-[15px] font-semibold">{f.name}</div>
                   <div className="text-gray-400 text-[12.5px] leading-snug line-clamp-3">{f.desc}</div>
                   <div className="mt-auto pt-2 text-left">
@@ -364,7 +374,7 @@ export default function Konektor({ onBack, bare = false }) {
                   return (
                     <div key={it.name}>
                       <div className="flex items-center gap-3 p-3.5">
-                        <ServiceTile bg={it.icon[0]} size={48}>{it.icon[1]}</ServiceTile>
+                        <ServiceTile bg={it.icon} size={48}><LogoKonektor nama={it.name} /></ServiceTile>
                         <span className="flex-1 text-[16px]">{it.name}</span>
                         {kunci ? (
                           tombolLayanan(kunci)

@@ -28,14 +28,13 @@ export default function Umum({ onBack, bare = false }) {
     <div>
       {!bare && <SheetHeader title="Umum" onBack={onBack} />}
 
-      {/* Akun Meta */}
+      {/* Akun VITY yang sedang masuk di perangkat ini. */}
       <div className="mx-4 mt-2 bg-card2 rounded-3xl p-4 flex items-center gap-3">
-        <span className="text-2xl text-gray-300">∞</span>
+        <span className="text-2xl font-bold text-accent">V</span>
         <div className="flex-1">
-          <div className="text-[17px] font-medium">Akun Meta</div>
-          <div className="text-gray-400 text-[15px]">Kata sandi, keamanan, detail pribadi</div>
+          <div className="text-[17px] font-medium">Akun VITY</div>
+          <div className="text-gray-400 text-[15px]">Akun yang sedang masuk di perangkat ini</div>
         </div>
-        <span className="text-gray-500 text-xl">↗</span>
       </div>
 
       {/* Penggunaan */}
