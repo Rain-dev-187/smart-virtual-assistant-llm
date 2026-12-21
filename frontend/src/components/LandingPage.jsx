@@ -1,5 +1,4 @@
 import React, { lazy, Suspense, useRef } from "react";
-import { VityAvatar } from "./ui";
 const LatarFinlytic = lazy(() => import("./LatarFinlytic")); // latar 3D dimuat terpisah agar ringan
 
 /* ================================================================
@@ -120,7 +119,7 @@ export default function LandingPage({ onMasuk }) {
         {/* Bilah atas: logo dan tombol masuk */}
         <header className="flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <img src="/logo-vity.svg" alt="Logo VITY" width="40" height="40" className="h-10 w-10 rounded-xl" />
+            <img src="/logo-vity.svg" alt="Logo VITY" width="40" height="40" className="h-10 w-10 drop-shadow-[0_6px_18px_rgba(216,224,74,.35)]" />
             <span className="text-lg font-semibold tracking-tight">VITY</span>
             <span className="hidden rounded-full border border-[#f7f2e7]/10 bg-[#f7f2e7]/5 px-3 py-1 text-[11px] tracking-[0.14em] text-[#e7dfcf]/55 sm:inline">
               ASISTEN AI PRIBADI

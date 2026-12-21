@@ -1,5 +1,4 @@
 import React, { useEffect, useRef, useState, lazy, Suspense } from "react";
-import { VityAvatar } from "./ui";
 const LatarFinlytic = lazy(() => import("./LatarFinlytic")); // latar Bumi sama dengan landing, dimuat terpisah
 
 /* ================================================================
@@ -181,8 +180,7 @@ export default function AuthScreen({ onSuccess }) {
   // Panel sambutan berisi logo, judul, dan ajakan berpindah mode.
   const panelSambutan = (
     <section className={`relative flex flex-col items-center justify-center overflow-hidden bg-[rgba(12,17,11,0.93)] px-2.5 py-6 text-center sm:bg-transparent sm:px-10 sm:py-10 ${mode === "daftar" ? "geser-dari-kiri" : "geser-dari-kanan"}`}>
-      <img src="/logo-vity.svg" alt="Logo VITY" width="92" height="92" className="h-14 w-14 rounded-[16px] sm:h-[92px] sm:w-[92px] sm:rounded-[24px] shadow-[0_18px_50px_rgba(196,123,74,.35)]" />
-      <div className="mt-3 hidden sm:mt-4 sm:block"><VityAvatar size={44} label={false} state={sending ? "working" : "idle"} /></div>
+      <img src="/logo-vity.svg" alt="Logo VITY" width="92" height="92" className="h-14 w-14 sm:h-[92px] sm:w-[92px] drop-shadow-[0_14px_34px_rgba(216,224,74,.35)]" />
       <h1 className="mt-4 text-[18px] font-semibold leading-[1.25] tracking-tight sm:mt-5 sm:text-[38px]">
         <span className="sm:hidden">Selamat datang</span>
         <span className="hidden sm:inline">{mode === "daftar" ? "Selamat datang" : "Selamat datang kembali"}</span>
@@ -327,7 +325,7 @@ export default function AuthScreen({ onSuccess }) {
       {/* Cahaya lembut kuning kapur dan tembaga di bagian atas layar HP */}
       <div className="pointer-events-none absolute left-1/2 top-[-190px] h-[370px] w-[580px] -translate-x-1/2 rounded-full bg-[radial-gradient(ellipse_at_center,rgba(216,224,74,0.17),rgba(196,123,74,0.08)_44%,transparent_72%)] blur-2xl" aria-hidden="true" />
       <header className="relative flex items-center justify-center gap-3">
-        <img src="/logo-vity.svg" alt="Logo VITY" width="44" height="44" className="h-11 w-11 rounded-[12px] shadow-[0_10px_30px_rgba(196,123,74,.32)]" />
+        <img src="/logo-vity.svg" alt="Logo VITY" width="44" height="44" className="h-11 w-11 drop-shadow-[0_8px_22px_rgba(216,224,74,.35)]" />
         <span className="font-serif text-[30px] font-semibold leading-none tracking-tight">VITY</span>
       </header>
 
