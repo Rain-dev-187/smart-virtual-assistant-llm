@@ -277,24 +277,20 @@ body {
   .reveal-topeng, .latar-meredup { animation: none; }
 }
 
-/* Panel login split meluncur bertukar sisi sangat perlahan selama 1600ms;
-   jarak geser, pudar, dan blur disebar merata lewat tahapan keyframes agar
-   panel terlihat bergerak bertahap: buram di awal dan tengah perpindahan,
-   lalu jernih kembali di akhir. */
+/* Panel login split meluncur bertukar sisi dengan sigap selama 420ms
+   (sebelumnya 1600ms terasa terlalu lambat): jarak geser pendek, pudar
+   ringan, dan blur tipis saja agar formulir cepat terbaca dan bisa
+   langsung diketik/diklik tanpa menunggu animasi selesai. */
 @keyframes geser-dari-kiri {
-  0% { opacity: 0.3; transform: translateX(-96px); filter: blur(14px); }
-  35% { opacity: 0.6; transform: translateX(-58px); filter: blur(8px); }
-  70% { opacity: 0.85; transform: translateX(-24px); filter: blur(3px); }
+  0% { opacity: 0.55; transform: translateX(-36px); filter: blur(4px); }
   100% { opacity: 1; transform: translateX(0); filter: blur(0); }
 }
 @keyframes geser-dari-kanan {
-  0% { opacity: 0.3; transform: translateX(96px); filter: blur(14px); }
-  35% { opacity: 0.6; transform: translateX(58px); filter: blur(8px); }
-  70% { opacity: 0.85; transform: translateX(24px); filter: blur(3px); }
+  0% { opacity: 0.55; transform: translateX(36px); filter: blur(4px); }
   100% { opacity: 1; transform: translateX(0); filter: blur(0); }
 }
-.geser-dari-kiri { animation: geser-dari-kiri 1600ms cubic-bezier(0.4, 0, 0.2, 1) both; }
-.geser-dari-kanan { animation: geser-dari-kanan 1600ms cubic-bezier(0.4, 0, 0.2, 1) both; }
+.geser-dari-kiri { animation: geser-dari-kiri 420ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+.geser-dari-kanan { animation: geser-dari-kanan 420ms cubic-bezier(0.22, 1, 0.36, 1) both; }
 @media (prefers-reduced-motion: reduce) {
   .geser-dari-kiri, .geser-dari-kanan { animation: none; }
 }
