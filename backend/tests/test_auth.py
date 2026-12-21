@@ -13,6 +13,7 @@ from app.db import auth_store as store
 from app.db.session import SessionLocal
 from app.main import app
 from app.models.user import OtpCode
+from app.services import batas_login
 
 client = TestClient(app)
 
@@ -25,7 +26,9 @@ NAMA = "Budi Santoso"
 def setup_function():
     # tiap test mulai dari tabel auth kosong + mode dev (dev_otp aktif)
     store.reset_store()
+    batas_login.reset_semua()
     settings.api_key = ""
+    settings.smtp_host = ""
 
 
 # Helper tes: daftarkan user contoh dan kembalikan respons register-nya.

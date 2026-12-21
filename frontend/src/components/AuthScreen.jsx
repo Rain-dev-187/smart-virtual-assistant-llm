@@ -1,5 +1,6 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useRef, useState, lazy, Suspense } from "react";
 import { VityAvatar } from "./ui";
+const LatarFinlytic = lazy(() => import("./LatarFinlytic")); // latar Bumi sama dengan landing, dimuat terpisah
 
 /* ================================================================
    Layar Login / Register ala Muse (passwordless, kode OTP):
@@ -54,7 +55,7 @@ function OtpBoxes({ value, onChange, error }) {
   };
 
   return (
-    <div className="flex justify-center gap-2 sm:gap-2.5">
+    <div className="flex justify-center gap-1 sm:gap-2.5">
       {digits.map((d, i) => (
         <input
           key={i}
@@ -83,10 +84,10 @@ function OtpBoxes({ value, onChange, error }) {
             }
           }}
           onFocus={(e) => e.target.select()}
-          className={`w-11 h-12 sm:w-[52px] sm:h-14 rounded-2xl bg-card2 text-center text-xl font-semibold outline-none border transition-colors ${
+          className={`h-14 w-[44px] sm:w-[52px] rounded-2xl bg-[#10150f]/90 sm:bg-[#f7f2e7]/[0.07] text-center text-xl font-semibold outline-none border transition-colors ${
             error
               ? "border-danger/70"
-              : "border-transparent focus:border-accent"
+              : "border-transparent focus:border-[#d8e04a]"
           }`}
         />
       ))}
@@ -104,6 +105,8 @@ export default function AuthScreen({ onSuccess }) {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [sending, setSending] = useState(false); // kode sedang "dikirim" (avatar working)
+  const [sukses, setSukses] = useState(false); // tombol berdenyut saat login berhasil
+  const [mode, setMode] = useState("masuk"); // masuk | daftar, panel bertukar sisi
 
   const isRegistered = loadAccounts().includes(identifier.trim());
 
@@ -127,7 +130,7 @@ export default function AuthScreen({ onSuccess }) {
     setSending(true);
     setTimeout(() => {
       setSending(false);
-      sendCode(isRegistered ? "otp-login" : "otp-daftar");
+      sendCode(mode === "daftar" && !isRegistered ? "otp-daftar" : "otp-login");
     }, 900);
   };
 
@@ -155,7 +158,9 @@ export default function AuthScreen({ onSuccess }) {
         } catch {}
       }
     }
-    onSuccess(id, remember);
+    // Denyut sukses dulu (di bawah 400ms), baru masuk aplikasi.
+    setSukses(true);
+    setTimeout(() => onSuccess(id, remember), 380);
   };
 
   const back = () => {
@@ -167,174 +172,329 @@ export default function AuthScreen({ onSuccess }) {
 
   const canVerify = code.length === 6;
 
-  return (
-    <div className="h-full overflow-y-auto bg-[#171717] text-white">
-      <div className="min-h-full flex flex-col items-center px-5 py-6 sm:px-8">
-        {/* ---------- STEP 1: identitas ---------- */}
-        {step === "identitas" && (
-          <div className="w-full max-w-[430px] flex-1 flex flex-col">
-            <div className="flex-1 flex flex-col items-center justify-center text-center pt-6 pb-10">
-              <div className="animate-pop-in mb-7">
-                <VityAvatar size={76} label={false} state={sending ? "working" : "idle"} />
-              </div>
-              <h1 className="text-[32px] leading-[1.15] sm:text-[38px] font-semibold tracking-tight">
-                VITY, asisten AI
-                <br />
-                pribadi Anda
-              </h1>
-              <p className="mt-6 text-white/50 text-[15px]">Login atau buat akun</p>
+  // Berpindah antara mode masuk dan buat akun, lalu kembali ke langkah awal.
+  const gantiMode = () => {
+    setMode(mode === "daftar" ? "masuk" : "daftar");
+    back();
+  };
 
-              <div className="w-full mt-5">
-                <input
-                  value={identifier}
-                  onChange={(e) => setIdentifier(e.target.value)}
-                  onKeyDown={(e) => e.key === "Enter" && submitIdentifier()}
-                  placeholder="Nomor ponsel atau email"
-                  autoComplete="username"
-                  className="w-full h-14 rounded-full bg-card2 px-6 text-[16px] placeholder:text-white/35 outline-none border border-transparent focus:border-accent/60 transition-colors"
-                />
-                {error && <p className="mt-3 text-sm text-danger">{error}</p>}
-                <p className="mt-4 text-[13px] leading-relaxed text-white/40 px-2">
-                  Kode login akan kami kirim ke nomor ponsel atau email Anda.{" "}
-                  <span className="text-accent">Pelajari selengkapnya</span>
-                </p>
-                <button
-                  onClick={submitIdentifier}
-                  disabled={sending}
-                  className="mt-6 w-full h-14 rounded-full bg-accent text-white text-[16px] font-medium active:scale-[0.99] transition-transform disabled:opacity-60"
-                >
-                  {sending ? "Mengirim kode…" : "Lanjut"}
-                </button>
-                {sending && (
-                  <div className="mt-4 h-1.5 rounded-full bg-white/10 overflow-hidden">
-                    <div className="h-full w-1/3 rounded-full bg-accent progress-slide" />
-                  </div>
-                )}
-              </div>
+  // Panel sambutan berisi logo, judul, dan ajakan berpindah mode.
+  const panelSambutan = (
+    <section className={`relative flex flex-col items-center justify-center overflow-hidden bg-[rgba(12,17,11,0.93)] px-2.5 py-6 text-center sm:bg-transparent sm:px-10 sm:py-10 ${mode === "daftar" ? "geser-dari-kiri" : "geser-dari-kanan"}`}>
+      <img src="/logo-vity.svg" alt="Logo VITY" width="92" height="92" className="h-14 w-14 rounded-[16px] sm:h-[92px] sm:w-[92px] sm:rounded-[24px] shadow-[0_18px_50px_rgba(196,123,74,.35)]" />
+      <div className="mt-3 hidden sm:mt-4 sm:block"><VityAvatar size={44} label={false} state={sending ? "working" : "idle"} /></div>
+      <h1 className="mt-4 text-[18px] font-semibold leading-[1.25] tracking-tight sm:mt-5 sm:text-[38px]">
+        <span className="sm:hidden">Selamat datang</span>
+        <span className="hidden sm:inline">{mode === "daftar" ? "Selamat datang" : "Selamat datang kembali"}</span>
+        <span className="block font-serif font-normal italic text-[#eef0bd]">di VITY</span>
+      </h1>
+      <p className="mt-3 hidden max-w-sm text-[15px] leading-relaxed sm:mt-4 sm:block text-[#f0e9da]/65">
+        {mode === "daftar"
+          ? "Buat akun tanpa kata sandi, cukup email atau nomor ponsel dan kode OTP."
+          : "Masuk tanpa kata sandi, cukup email atau nomor ponsel dan kode OTP."}
+      </p>
+      <div className="mt-6 hidden flex-wrap justify-center gap-2 sm:flex text-[12.5px] text-[#f4efe2]/80">
+        <span className="rounded-full border border-[#f7f2e7]/10 bg-[#10150f]/80 px-3.5 py-1.5 backdrop-blur">Chat AI</span>
+        <span className="rounded-full border border-[#f7f2e7]/10 bg-[#10150f]/80 px-3.5 py-1.5 backdrop-blur">Tanya dokumen</span>
+        <span className="rounded-full border border-[#f7f2e7]/10 bg-[#10150f]/80 px-3.5 py-1.5 backdrop-blur">Cari web</span>
+        <span className="rounded-full border border-[#f7f2e7]/10 bg-[#10150f]/80 px-3.5 py-1.5 backdrop-blur">Kalender &amp; Drive</span>
+      </div>
+      <button
+        onClick={gantiMode}
+        className="mt-6 min-h-12 whitespace-nowrap rounded-full border border-[#d8e04a]/60 bg-[#0a0f0b]/60 px-4 py-2 text-[13px] leading-none sm:mt-8 sm:h-12 sm:px-7 sm:py-0 sm:text-[15px] font-semibold text-[#eef0bd] transition hover:bg-[#d8e04a]/15 active:scale-[0.99]"
+      >
+        <span className="sm:hidden">{mode === "daftar" ? "Masuk" : "Buat akun"}</span>
+        <span className="hidden sm:inline">{mode === "daftar" ? "Sudah punya akun? Masuk" : "Belum punya akun? Buat akun"}</span>
+      </button>
+    </section>
+  );
+
+  // Panel formulir berisi isian identitas dan langkah kode OTP.
+  const panelFormulir = (
+    <section className={`flex flex-col justify-center bg-[#10150f] px-4 py-7 sm:bg-[rgba(16,21,15,0.92)] sm:px-10 sm:py-10 ${mode === "daftar" ? "geser-dari-kanan" : "geser-dari-kiri"}`}>
+      {step === "identitas" ? (
+        <div className="mx-auto w-full max-w-[420px]">
+          <h2 className="text-[23px] font-semibold tracking-tight sm:text-[28px]">
+            {mode === "daftar" ? "Buat akun" : "Masuk"}
+          </h2>
+          <p className="mt-2 text-[13.5px] leading-snug text-[#eee7d8]/60 sm:text-[15px]">
+            {mode === "daftar" ? "Daftar dengan email atau nomor ponsel" : "Login dengan email atau nomor ponsel"}
+          </p>
+          <input
+            value={identifier}
+            onChange={(e) => setIdentifier(e.target.value)}
+            onKeyDown={(e) => e.key === "Enter" && submitIdentifier()}
+            placeholder="Nomor ponsel atau email"
+            autoComplete="username"
+            className="mt-5 h-14 w-full rounded-full border border-[#f7f2e7]/15 bg-[#0a0f0b]/70 px-3.5 text-[13.5px] sm:mt-7 sm:px-6 sm:text-[16px] outline-none transition-colors placeholder:text-[#e7dfcf]/40 focus:border-[#d8e04a]/70"
+          />
+          {error && <p className="mt-3 text-sm text-danger">{error}</p>}
+          <p className="mt-3 px-1 text-[12px] leading-relaxed sm:mt-4 sm:px-2 sm:text-[13px] text-[#e7dfcf]/50">
+            Kode login akan kami kirim ke nomor ponsel atau email Anda.{" "}
+            <span className="text-[#d8e04a]">Pelajari selengkapnya</span>
+          </p>
+          <button
+            onClick={submitIdentifier}
+            disabled={sending}
+            className="target-besar mt-6 h-14 w-full rounded-full bg-[#d8e04a] text-[16px] font-semibold text-[#171a0b] shadow-[0_14px_40px_rgba(216,224,74,.38)] transition hover:bg-[#e8ef77] active:scale-[0.99] disabled:opacity-60"
+          >
+            {sending ? "Mengirim kode…" : "Lanjut"}
+          </button>
+          {sending && (
+            <div className="mt-4 h-1.5 overflow-hidden rounded-full bg-white/10">
+              <div className="progress-slide h-full w-1/3 rounded-full bg-[#d8e04a]" />
             </div>
-            <p className="text-center text-[12px] text-white/30 pb-2">
-              Cepet Lancar Dan Plong
-            </p>
+          )}
+        </div>
+      ) : (
+        <div className="mx-auto w-full max-w-[420px] text-center">
+          <div className="flex items-center">
+            <button onClick={back} aria-label="Kembali" className="flex h-11 w-11 items-center justify-center rounded-full bg-[#f7f2e7]/[0.07] text-xl leading-none transition-transform active:scale-95">
+              &#8592;
+            </button>
           </div>
-        )}
-
-        {/* ---------- STEP 2 & 3: OTP ---------- */}
-        {step !== "identitas" && (
-          <div className="w-full max-w-[430px] flex-1 flex flex-col">
-            <div className="flex items-center">
+          {step === "otp-login" ? (
+            <>
+              <h2 className="mt-4 text-[26px] font-semibold sm:text-[28px]">Masukkan kode Anda</h2>
+              <p className="mx-auto mt-4 max-w-[340px] text-[15px] leading-relaxed text-[#eee7d8]/60">
+                Untuk login, masukkan kode yang kami kirim ke{" "}
+                <span className="text-[#f7f2e7]">{identifier.trim()}</span>.{" "}
+                <button onClick={resend} className="text-[#d8e04a]">Resend code</button>
+              </p>
+              <div className="mt-7"><OtpBoxes value={code} onChange={setCode} error={!!error} /></div>
+              {error && <p className="mt-4 text-sm text-danger">{error}</p>}
+              {notice && <p className="mt-4 text-sm text-[#eee7d8]/60">{notice}</p>}
+              <label className="mt-7 flex cursor-pointer select-none items-center justify-center gap-3">
+                <span
+                  onClick={(e) => { e.preventDefault(); setRemember((r) => !r); }}
+                  className={`flex h-6 w-6 items-center justify-center rounded-md text-sm transition-colors ${remember ? "bg-[#d8e04a] text-[#171a0b]" : "bg-[#f7f2e7]/[0.07] text-transparent"}`}
+                >
+                  &#10003;
+                </span>
+                <span className="text-[15px]">Ingat perangkat ini</span>
+              </label>
               <button
-                onClick={back}
-                aria-label="Kembali"
-                className="w-11 h-11 rounded-full bg-card2 flex items-center justify-center text-xl leading-none active:scale-95 transition-transform"
+                onClick={verify}
+                disabled={!canVerify}
+                className={`target-besar ${sukses ? "denyut-sukses" : ""} mt-8 h-14 w-full rounded-full text-[16px] font-semibold transition-all ${canVerify ? "bg-[#d8e04a] text-[#171a0b] shadow-[0_14px_40px_rgba(216,224,74,.38)] active:scale-[0.99]" : "bg-[#d8e04a]/25 text-[#e7dfcf]/50"}`}
               >
-                &#8592;
+                Berikutnya
               </button>
+              <button onClick={back} className="mt-6 text-[15px] text-[#d8e04a]">Coba cara lain</button>
+            </>
+          ) : (
+            <>
+              <h2 className="mt-4 text-[26px] font-semibold sm:text-[28px]">Konfirmasikan akun Anda</h2>
+              <p className="mx-auto mt-4 max-w-[340px] text-[15px] leading-relaxed text-[#eee7d8]/60">
+                Kami mengirim kode ke <span className="text-[#f7f2e7]">{maskId(identifier)}</span>.
+                Masukkan kode tersebut untuk mengonfirmasi akun Anda.
+              </p>
+              <input
+                value={code}
+                onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
+                onKeyDown={(e) => e.key === "Enter" && canVerify && verify()}
+                placeholder="Kode"
+                inputMode="numeric"
+                autoComplete="one-time-code"
+                className={`mt-7 h-14 w-full rounded-full border bg-[#0a0f0b]/70 px-6 text-[17px] tracking-[0.35em] outline-none transition-colors placeholder:tracking-normal placeholder:text-[#e7dfcf]/40 ${error ? "border-danger/70" : "border-[#f7f2e7]/15 focus:border-[#d8e04a]/70"}`}
+              />
+              {error && <p className="mt-4 text-sm text-danger">{error}</p>}
+              {notice && <p className="mt-4 text-sm text-[#eee7d8]/60">{notice}</p>}
+              <button
+                onClick={verify}
+                disabled={!canVerify}
+                className={`target-besar ${sukses ? "denyut-sukses" : ""} mt-6 h-14 w-full rounded-full text-[16px] font-semibold transition-all ${canVerify ? "bg-[#d8e04a] text-[#171a0b] shadow-[0_14px_40px_rgba(216,224,74,.38)] active:scale-[0.99]" : "bg-[#d8e04a]/25 text-[#e7dfcf]/50"}`}
+              >
+                Berikutnya
+              </button>
+              <button onClick={resend} className="mt-6 text-[15px] text-[#eef0bd]">Kirim ulang kode</button>
+            </>
+          )}
+          {sentCode && (
+            <div className="mx-auto mt-10 w-fit rounded-full border border-[#c47b4a]/35 bg-[#10150f]/85 px-4 py-2.5 text-[13px] text-[#eee7d8]/60">
+              Demo &mdash; kode Anda:{" "}
+              <span className="font-semibold tracking-widest text-[#eef0bd]">{sentCode}</span>
             </div>
+          )}
+        </div>
+      )}
+    </section>
+  );
 
-            <div className="flex-1 flex flex-col items-center text-center pt-8">
-              <div className="animate-pop-in">
-                <VityAvatar size={64} label={false} />
-              </div>
+  // Merender layar masuk satu kolom penuh khusus HP, tanpa panel split.
+  const renderTampilanHp = () => (
+    <section className="relative z-10 mx-auto flex min-h-[calc(100dvh-2.75rem)] w-full max-w-[480px] flex-col overflow-hidden bg-[linear-gradient(180deg,rgba(216,224,74,0.05),transparent_42%,rgba(196,123,74,0.04))] px-6 pb-7 pt-7 sm:hidden">
+      {/* Cahaya lembut kuning kapur dan tembaga di bagian atas layar HP */}
+      <div className="pointer-events-none absolute left-1/2 top-[-190px] h-[370px] w-[580px] -translate-x-1/2 rounded-full bg-[radial-gradient(ellipse_at_center,rgba(216,224,74,0.17),rgba(196,123,74,0.08)_44%,transparent_72%)] blur-2xl" aria-hidden="true" />
+      <header className="relative flex items-center justify-center gap-3">
+        <img src="/logo-vity.svg" alt="Logo VITY" width="44" height="44" className="h-11 w-11 rounded-[12px] shadow-[0_10px_30px_rgba(196,123,74,.32)]" />
+        <span className="font-serif text-[30px] font-semibold leading-none tracking-tight">VITY</span>
+      </header>
 
-              {step === "otp-login" ? (
-                <>
-                  <h2 className="mt-6 text-[26px] sm:text-[28px] font-semibold">
-                    Masukkan kode Anda
-                  </h2>
-                  <p className="mt-4 text-white/50 text-[15px] leading-relaxed max-w-[340px]">
-                    Untuk login, masukkan kode yang kami kirim ke{" "}
-                    <span className="text-white/80">{identifier.trim()}</span>.{" "}
-                    <button onClick={resend} className="text-accent">
-                      Resend code
-                    </button>
-                  </p>
-                  <div className="mt-7">
-                    <OtpBoxes value={code} onChange={setCode} error={!!error} />
-                  </div>
-                  {error && <p className="mt-4 text-sm text-danger">{error}</p>}
-                  {notice && <p className="mt-4 text-sm text-white/50">{notice}</p>}
+      <div
+        key={`${mode}-${step}`}
+        className={`relative flex flex-1 flex-col ${mode === "daftar" ? "geser-dari-kanan" : "geser-dari-kiri"}`}
+      >
+        {step === "identitas" ? (
+          <>
+            <h1 className="mt-14 text-center text-[42px] font-semibold leading-[1.08] tracking-[-0.03em]">
+              {mode === "daftar" ? "Buat akunmu" : "Masuk ke akunmu"}
+            </h1>
+            <p className="mt-3 text-center text-[17px] leading-relaxed text-[#eee7d8]/65">
+              {mode === "daftar" ? "Selamat datang!" : "Selamat datang kembali!"}
+            </p>
 
-                  <label className="mt-7 flex items-center gap-3 cursor-pointer select-none">
-                    <span
-                      onClick={(e) => {
-                        e.preventDefault();
-                        setRemember((r) => !r);
-                      }}
-                      className={`w-6 h-6 rounded-md flex items-center justify-center text-sm transition-colors ${
-                        remember ? "bg-accent text-white" : "bg-card2 text-transparent"
-                      }`}
-                    >
-                      &#10003;
-                    </span>
-                    <span className="text-[15px]">Ingat perangkat ini</span>
-                  </label>
-
-                  <button
-                    onClick={verify}
-                    disabled={!canVerify}
-                    className={`mt-8 w-full max-w-[430px] h-14 rounded-full text-[16px] font-medium transition-all ${
-                      canVerify
-                        ? "bg-accent text-white active:scale-[0.99]"
-                        : "bg-accent/30 text-white/40"
-                    }`}
-                  >
-                    Berikutnya
-                  </button>
-                  <button onClick={back} className="mt-6 text-accent text-[15px]">
-                    Coba cara lain
-                  </button>
-                </>
-              ) : (
-                <>
-                  <h2 className="mt-6 text-[26px] sm:text-[28px] font-semibold">
-                    Konfirmasikan akun Anda
-                  </h2>
-                  <p className="mt-4 text-white/50 text-[15px] leading-relaxed max-w-[340px]">
-                    Kami mengirim kode ke{" "}
-                    <span className="text-white/80">{maskId(identifier)}</span>.
-                    Masukkan kode tersebut untuk mengonfirmasi akun Anda.
-                  </p>
-                  <input
-                    value={code}
-                    onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
-                    onKeyDown={(e) => e.key === "Enter" && canVerify && verify()}
-                    placeholder="Kode"
-                    inputMode="numeric"
-                    autoComplete="one-time-code"
-                    className={`mt-7 w-full h-14 rounded-full bg-black/50 px-6 text-[17px] tracking-[0.35em] placeholder:tracking-normal placeholder:text-white/35 outline-none border transition-colors ${
-                      error ? "border-danger/70" : "border-white/10 focus:border-accent/60"
-                    }`}
-                  />
-                  {error && <p className="mt-4 text-sm text-danger">{error}</p>}
-                  {notice && <p className="mt-4 text-sm text-white/50">{notice}</p>}
-                  <button
-                    onClick={verify}
-                    disabled={!canVerify}
-                    className={`mt-6 w-full h-14 rounded-full text-[16px] font-medium transition-all ${
-                      canVerify
-                        ? "bg-accent text-white active:scale-[0.99]"
-                        : "bg-accent/30 text-white/40"
-                    }`}
-                  >
-                    Berikutnya
-                  </button>
-                  <button onClick={resend} className="mt-6 text-[15px] text-white/85">
-                    Kirim ulang kode
-                  </button>
-                </>
-              )}
-
-              {/* Petunjuk demo: belum ada backend pengirim kode */}
-              {sentCode && (
-                <div className="mt-10 px-4 py-2.5 rounded-full bg-card border border-white/10 text-[13px] text-white/60">
-                  Demo &mdash; kode Anda:{" "}
-                  <span className="text-white font-semibold tracking-widest">{sentCode}</span>
+            <div className="mt-12">
+              <label htmlFor="identitas-hp" className="text-[16px] font-medium">
+                Email atau nomor ponsel
+              </label>
+              <input
+                id="identitas-hp"
+                value={identifier}
+                onChange={(e) => setIdentifier(e.target.value)}
+                onKeyDown={(e) => e.key === "Enter" && submitIdentifier()}
+                placeholder="Nomor ponsel atau email"
+                autoComplete="username"
+                className="mt-3 h-14 w-full rounded-2xl border border-[#f7f2e7]/15 bg-[#10150f]/90 px-5 text-[16px] outline-none transition-colors placeholder:text-[#e7dfcf]/40 focus:border-[#d8e04a]/70"
+              />
+              {error && <p className="mt-3 text-sm leading-relaxed text-danger">{error}</p>}
+              <p className="mt-4 text-[13.5px] leading-relaxed text-[#e7dfcf]/55">
+                Kode login akan kami kirim ke nomor ponsel atau email Anda.{" "}
+                <span className="font-medium text-[#d8e04a]">Pelajari selengkapnya</span>
+              </p>
+              {sending && (
+                <div className="mt-5 h-1.5 overflow-hidden rounded-full bg-white/10">
+                  <div className="progress-slide h-full w-1/3 rounded-full bg-[#d8e04a]" />
                 </div>
               )}
             </div>
-          </div>
+
+            <div className="mt-auto pt-12">
+              <button
+                onClick={submitIdentifier}
+                disabled={sending}
+                className="target-besar h-14 w-full rounded-full bg-[#d8e04a] text-[16px] font-semibold text-[#171a0b] shadow-[0_14px_40px_rgba(216,224,74,.32)] transition hover:bg-[#e8ef77] active:scale-[0.99] disabled:opacity-60"
+              >
+                {sending ? "Mengirim kode…" : "Lanjut"}
+              </button>
+              <button
+                onClick={gantiMode}
+                className="mt-3 min-h-12 w-full text-center text-[15px] text-[#eee7d8]/70 transition hover:text-[#f7f2e7]"
+              >
+                {mode === "daftar" ? (
+                  <>Sudah punya akun? <span className="font-semibold text-[#d8e04a]">Masuk</span></>
+                ) : (
+                  <>Belum punya akun? <span className="font-semibold text-[#d8e04a]">Buat akun</span></>
+                )}
+              </button>
+            </div>
+          </>
+        ) : (
+          <>
+            <button
+              onClick={back}
+              aria-label="Kembali"
+              className="mt-10 flex h-12 w-12 items-center justify-center rounded-full border border-[#f7f2e7]/12 bg-[#10150f]/90 text-xl leading-none transition-transform active:scale-95"
+            >
+              &#8592;
+            </button>
+            <h1 className="mt-8 text-center text-[38px] font-semibold leading-[1.1] tracking-[-0.03em]">
+              {step === "otp-login" ? "Masukkan kode Anda" : "Konfirmasikan akun Anda"}
+            </h1>
+            <p className="mt-4 text-center text-[16px] leading-relaxed text-[#eee7d8]/65">
+              {step === "otp-login" ? (
+                <>
+                  Untuk login, masukkan kode yang kami kirim ke{" "}
+                  <span className="text-[#f7f2e7]">{identifier.trim()}</span>.
+                </>
+              ) : (
+                <>
+                  Kami mengirim kode ke <span className="text-[#f7f2e7]">{maskId(identifier)}</span>.
+                  Masukkan kode tersebut untuk mengonfirmasi akun Anda.
+                </>
+              )}
+            </p>
+
+            {step === "otp-login" ? (
+              <>
+                <div className="mt-9">
+                  <OtpBoxes value={code} onChange={setCode} error={!!error} />
+                </div>
+                {error && <p className="mt-4 text-sm text-danger">{error}</p>}
+                {notice && <p className="mt-4 text-sm text-[#eee7d8]/65">{notice}</p>}
+                <label className="mt-8 flex cursor-pointer select-none items-center justify-center gap-3">
+                  <span
+                    onClick={(e) => { e.preventDefault(); setRemember((r) => !r); }}
+                    className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-sm transition-colors ${remember ? "bg-[#d8e04a] text-[#171a0b]" : "bg-[#f7f2e7]/[0.07] text-transparent"}`}
+                  >
+                    &#10003;
+                  </span>
+                  <span className="text-[15px]">Ingat perangkat ini</span>
+                </label>
+              </>
+            ) : (
+              <div className="mt-9">
+                <label htmlFor="kode-hp" className="text-[16px] font-medium">Kode OTP</label>
+                <input
+                  id="kode-hp"
+                  value={code}
+                  onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
+                  onKeyDown={(e) => e.key === "Enter" && canVerify && verify()}
+                  placeholder="Kode"
+                  inputMode="numeric"
+                  autoComplete="one-time-code"
+                  className={`mt-3 h-14 w-full rounded-2xl border bg-[#10150f]/90 px-5 text-[17px] tracking-[0.35em] outline-none transition-colors placeholder:tracking-normal placeholder:text-[#e7dfcf]/40 ${error ? "border-danger/70" : "border-[#f7f2e7]/15 focus:border-[#d8e04a]/70"}`}
+                />
+                {error && <p className="mt-4 text-sm text-danger">{error}</p>}
+                {notice && <p className="mt-4 text-sm text-[#eee7d8]/65">{notice}</p>}
+              </div>
+            )}
+
+            {sentCode && (
+              <div className="mx-auto mt-8 w-fit rounded-full border border-[#c47b4a]/35 bg-[#10150f]/90 px-4 py-2.5 text-[13px] text-[#eee7d8]/65">
+                Demo &mdash; kode Anda:{" "}
+                <span className="font-semibold tracking-widest text-[#eef0bd]">{sentCode}</span>
+              </div>
+            )}
+
+            <div className="mt-auto pt-12">
+              <button
+                onClick={verify}
+                disabled={!canVerify}
+                className={`target-besar ${sukses ? "denyut-sukses" : ""} h-14 w-full rounded-full text-[16px] font-semibold transition-all ${canVerify ? "bg-[#d8e04a] text-[#171a0b] shadow-[0_14px_40px_rgba(216,224,74,.32)] active:scale-[0.99]" : "bg-[#d8e04a]/25 text-[#e7dfcf]/50"}`}
+              >
+                Berikutnya
+              </button>
+              <div className="mt-3 flex items-center justify-center gap-2">
+                <button onClick={resend} className="min-h-12 px-3 text-[15px] font-medium text-[#d8e04a]">
+                  Kirim ulang kode
+                </button>
+                {step === "otp-login" && (
+                  <button onClick={back} className="min-h-12 px-3 text-[15px] text-[#eee7d8]/70">
+                    Coba cara lain
+                  </button>
+                )}
+              </div>
+            </div>
+          </>
         )}
       </div>
+    </section>
+  );
+
+  return (
+    <div className="relative h-full overflow-y-auto overflow-x-hidden bg-[#0a0f0b] text-[#f7f2e7]">
+      <Suspense fallback={null}><LatarFinlytic /></Suspense>
+      {/* Lapisan peredup agar panel tetap terbaca di depan Bumi */}
+      <div className="pointer-events-none absolute inset-0 bg-[#0a0f0b]/90 sm:bg-[#0a0f0b]/45" aria-hidden="true" />
+      {renderTampilanHp()}
+      <div className="relative mx-auto hidden min-h-full w-full max-w-6xl items-center px-8 py-6 sm:flex">
+        {/* Split dua sisi di desktop: buat akun sambutan di kiri, masuk formulir di kiri */}
+        <div key={mode} className={`grid w-full ${mode === "daftar" ? "grid-cols-[36%_64%]" : "grid-cols-[64%_36%]"} overflow-hidden rounded-[30px] border border-[#f7f2e7]/10 shadow-[0_30px_90px_rgba(196,123,74,.26)] md:grid-cols-2`}>
+          {mode === "daftar" ? <>{panelSambutan}{panelFormulir}</> : <>{panelFormulir}{panelSambutan}</>}
+        </div>
+      </div>
+      <p className="relative pb-4 text-center text-[12px] text-[#e7dfcf]/40">Cepet Lancar Dan Plong</p>
     </div>
   );
 }

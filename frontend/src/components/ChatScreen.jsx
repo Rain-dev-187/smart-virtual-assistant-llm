@@ -77,6 +77,9 @@ export default function ChatScreen({ onOpenDrawer, onOpenMenu, onToggleChatSide,
   const [menu, setMenu] = useState(null); // {x, y, idx}
   const [replyTo, setReplyTo] = useState(null); // pesan yang dibalas
   const [sending, setSending] = useState(false); // balasan sedang diproses (avatar "working")
+  const [konfirmasiBersihkan, setKonfirmasiBersihkan] = useState(false); // dialog bersihkan chat
+  const [membersihkan, setMembersihkan] = useState(false); // proses hapus riwayat berjalan
+  const [berhasilBersihkan, setBerhasilBersihkan] = useState(false); // denyut sukses tombol
   const pressTimer = useRef(null);
 
   /* Nama tampilan asisten (bisa diubah lewat "Edit nama" di profil):
@@ -758,6 +761,31 @@ export default function ChatScreen({ onOpenDrawer, onOpenMenu, onToggleChatSide,
     </button>
   );
 
+  // Membersihkan riwayat percakapan aktif di backend dan layar.
+  const bersihkanChat = async () => {
+    if (membersihkan) return;
+    setMembersihkan(true);
+    try {
+      if (sessionId) {
+        const headers = {};
+        if (API_KEY) headers["X-API-Key"] = API_KEY;
+        await fetch(`${API_URL}/api/chat/history/${encodeURIComponent(sessionId)}`, {
+          method: "DELETE",
+          headers,
+        });
+        onSessionIdChange("");
+      }
+      setMessages(INITIAL);
+      setReplyTo(null);
+      setMenu(null);
+      setKonfirmasiBersihkan(false);
+      setBerhasilBersihkan(true);
+      setTimeout(() => setBerhasilBersihkan(false), 380);
+    } finally {
+      setMembersihkan(false);
+    }
+  };
+
   /* Aksi pesan ala Muse — beda per pengirim:
      - Pesan VITY: Tanggapi (reaksi emoji), Balas, menu ⋯ (Salin / Bagikan).
        Tidak ada Hapus: pesan VITY tidak bisa dihapus.
@@ -831,12 +859,50 @@ export default function ChatScreen({ onOpenDrawer, onOpenMenu, onToggleChatSide,
         </div>
       </div>
 
+      {/* Tombol bersihkan chat: besar, dekat, respons cepat. */}
+      <div className="absolute right-3 top-3 z-20">
+        <button
+          onClick={() => setKonfirmasiBersihkan(true)}
+          aria-label="Bersihkan chat"
+          title="Bersihkan chat"
+          className={`target-besar cepat-400 flex min-h-[48px] items-center gap-2 rounded-full bg-white/10 px-4 text-sm text-white/85 backdrop-blur transition hover:bg-white/20 active:scale-[0.98] ${berhasilBersihkan ? "denyut-sukses" : ""}`}
+        >
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="3 6 5 6 21 6" /><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" /></svg>
+          Bersihkan
+        </button>
+      </div>
+      {konfirmasiBersihkan && (
+        <div className="latar-meredup absolute inset-0 z-30 flex items-center justify-center bg-black/55 px-5">
+          <div className="membesar-dari-tempat w-full max-w-sm rounded-[24px] bg-[#1c211a] p-6 text-white shadow-2xl">
+            <h2 className="text-lg font-semibold">Bersihkan chat ini?</h2>
+            <p className="mt-2 text-sm leading-relaxed text-white/60">
+              Riwayat percakapan aktif akan dihapus dari layar dan backend. Tindakan ini tidak bisa dibatalkan.
+            </p>
+            <div className="mt-6 flex gap-3">
+              <button
+                onClick={() => setKonfirmasiBersihkan(false)}
+                className="target-besar cepat-400 min-h-[48px] flex-1 rounded-full bg-white/10 px-4 font-medium transition hover:bg-white/20"
+              >
+                Batal
+              </button>
+              <button
+                onClick={bersihkanChat}
+                disabled={membersihkan}
+                className="target-besar cepat-400 min-h-[48px] flex-1 rounded-full bg-[#d8e04a] px-4 font-semibold text-[#141a08] transition hover:brightness-105 disabled:opacity-60"
+              >
+                {membersihkan ? "Membersihkan…" : "Bersihkan"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Area chat — dibungkus wadah relatif supaya tombol "Ke bawah"
           bisa mengambang di atas input bar tanpa menggeser layout;
           wadahnya mengambil sisa tinggi (min-h-0 agar scroll bekerja),
           area scroll-nya mengisi penuh wadah itu. */}
       <div className="relative flex-1 min-h-0">
-      <div ref={areaChatRef} onScroll={tanganiScrollChat} className="h-full overflow-y-auto no-scrollbar px-4 pt-4 pb-4 space-y-4" onClick={() => setMenu(null)}>
+      <div ref={areaChatRef} onScroll={tanganiScrollChat} className="gulir-memantul h-full overflow-y-auto no-scrollbar px-4 pt-4 pb-4 space-y-4" onClick={() => setMenu(null)}>
         {messages.map((m, idx) => {
           /* Chip pemisah hari: muncul hanya saat harinya ganti dari pesan
              sebelumnya — bukan jam di tiap pesan. */

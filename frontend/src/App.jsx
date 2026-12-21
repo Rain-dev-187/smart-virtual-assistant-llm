@@ -1,5 +1,6 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, lazy, Suspense } from "react";
 import AuthScreen from "./components/AuthScreen";
+const LandingPage = lazy(() => import("./components/LandingPage")); // dimuat terpisah agar 3D tidak membebani awal
 import AvatarStudio from "./components/AvatarStudio";
 import { AvatarProvider } from "./lib/avatar";
 import { simpanBlobUrl } from "./lib/lampiran";
@@ -60,8 +61,10 @@ function AppInner() {
       sessionStorage.removeItem("vity_authed");
     } catch {}
     setSettingsOpen(false);
+    setTampilLogin(false);
     setAuthed(false);
   };
+  const [tampilLogin, setTampilLogin] = useState(false); // landing dulu, login setelah tombol masuk
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [stack, setStack] = useState([]); // tumpukan halaman bottom-sheet
   const [view, setView] = useState("chat"); // chat | sasaran | galeri
@@ -392,8 +395,14 @@ function AppInner() {
 
   if (!authed) {
     return (
-      <div className="h-full bg-[#171717]">
-        <AuthScreen onSuccess={handleAuthSuccess} />
+      <div className="h-full bg-[#0b0e14]">
+        {tampilLogin ? (
+          <AuthScreen onSuccess={handleAuthSuccess} />
+        ) : (
+          <Suspense fallback={<div className="h-full bg-[#0b0e14]" />}>
+            <LandingPage onMasuk={() => setTampilLogin(true)} />
+          </Suspense>
+        )}
       </div>
     );
   }

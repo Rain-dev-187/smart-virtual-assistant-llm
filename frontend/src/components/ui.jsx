@@ -157,10 +157,10 @@ export function Sheet({ children, onClose, labelled = true }) {
 
   return (
     <div className="fixed inset-0 z-50 flex items-end md:items-center justify-center md:p-6">
-      <div className="absolute inset-0 bg-black/60" onClick={onClose} />
+      <div className="latar-meredup absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={onClose} />
       <div
         ref={panelRef}
-        className="relative w-full max-w-md md:max-w-lg bg-card rounded-t-3xl md:rounded-3xl max-h-[80vh] md:max-h-[85vh] flex flex-col overflow-hidden"
+        className="membesar-dari-tempat relative w-full max-w-md md:max-w-lg bg-card rounded-t-3xl md:rounded-3xl max-h-[80vh] md:max-h-[85vh] flex flex-col overflow-hidden"
         style={{
           transform: dragY ? `translateY(${dragY}px)` : undefined,
           transition: dragging ? "none" : "transform 200ms ease-out",
@@ -174,7 +174,7 @@ export function Sheet({ children, onClose, labelled = true }) {
             <div className="w-10 h-1 rounded-full bg-gray-600" />
           </div>
         )}
-        <div ref={scrollRef} className="overflow-y-auto no-scrollbar pb-8">{children}</div>
+        <div ref={scrollRef} className="gulir-memantul overflow-y-auto no-scrollbar pb-8">{children}</div>
       </div>
     </div>
   );

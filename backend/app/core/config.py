@@ -24,6 +24,12 @@ class Settings(BaseSettings):
     # Alamat frontend; callback OAuth mengarahkan browser kembali ke sini
     # setelah layanan Google terhubung (atau gagal), bukan berhenti di JSON backend.
     frontend_url: str = "http://localhost:5173"
+    # SMTP pengirim OTP email. Kosong = mode demo dev_otp.
+    smtp_host: str = ""
+    smtp_port: int = 587
+    smtp_user: str = ""
+    smtp_password: str = ""
+    smtp_from: str = ""
 
     class Config:
         env_file = ".env"
