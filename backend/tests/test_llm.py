@@ -40,6 +40,7 @@ def _klien_palsu(jawaban: list[tuple[str, str]], catatan: list[int]):
 # Persiapan: LLM dianggap terkonfigurasi dan OpenAI diganti klien palsu.
 def _siapkan(monkeypatch, jawaban, catatan):
     monkeypatch.setattr(settings, "llm_api_key", "kunci-uji")
+    monkeypatch.setattr(settings, "llm_base_url", "")
     monkeypatch.setattr(settings, "llm_model", "model-uji")
     monkeypatch.setattr(
         llm, "OpenAI", lambda **kwargs: _klien_palsu(jawaban, catatan)
@@ -127,3 +128,105 @@ def test_jawaban_normal_satu_panggilan(monkeypatch):
     assert (isi, mode) == ("Jawaban ringkas.", "llm")
     assert catatan == [llm.MAKS_TOKEN_BALASAN]
     assert llm.MAKS_TOKEN_BALASAN >= 2048
+
+
+# Membuat klien palsu yang mencatat seluruh parameter panggilan
+# (termasuk extra_body) lalu menjawab normal, untuk tes model
+# cadangan OpenRouter.
+def _klien_pencatat_parameter(catatan: list[dict]):
+    # Meniru client.chat.completions.create milik SDK OpenAI.
+    def create(**parameter):
+        catatan.append(parameter)
+        return SimpleNamespace(
+            choices=[
+                SimpleNamespace(
+                    message=SimpleNamespace(content="Jawaban uji."),
+                    finish_reason="stop",
+                )
+            ]
+        )
+
+    return SimpleNamespace(
+        chat=SimpleNamespace(completions=SimpleNamespace(create=create))
+    )
+
+
+# Persiapan tes model cadangan: atur base URL dan LLM_MODEL, lalu
+# ganti OpenAI dengan klien pencatat parameter.
+def _siapkan_model_cadangan(monkeypatch, base_url, llm_model, catatan):
+    monkeypatch.setattr(settings, "llm_api_key", "kunci-uji")
+    monkeypatch.setattr(settings, "llm_base_url", base_url)
+    monkeypatch.setattr(settings, "llm_model", llm_model)
+    monkeypatch.setattr(
+        llm, "OpenAI", lambda **kwargs: _klien_pencatat_parameter(catatan)
+    )
+
+
+# Tes: beberapa model di LLM_MODEL dikirim ke OpenRouter sebagai
+# daftar "models" berurutan (utama dulu), dengan "model" berisi
+# model pertama. Spasi di sekitar koma dibersihkan.
+def test_model_cadangan_dikirim_ke_openrouter(monkeypatch):
+    catatan: list[dict] = []
+    _siapkan_model_cadangan(
+        monkeypatch,
+        "https://openrouter.ai/api/v1",
+        "z-ai/glm-5.3:free, google/gemma-4-31b-it:free,"
+        " nvidia/nemotron-3.5-lightning:free",
+        catatan,
+    )
+    isi, mode = llm.generate_reply("halo")
+    assert (isi, mode) == ("Jawaban uji.", "llm")
+    assert len(catatan) == 1
+    assert catatan[0]["model"] == "z-ai/glm-5.3:free"
+    assert catatan[0]["extra_body"] == {
+        "models": [
+            "z-ai/glm-5.3:free",
+            "google/gemma-4-31b-it:free",
+            "nvidia/nemotron-3.5-lightning:free",
+        ]
+    }
+
+
+# Tes: penyedia selain OpenRouter tidak menerima "models" (parameter
+# itu khusus OpenRouter); yang dikirim hanya model pertama, supaya
+# LM Studio dan penyedia OpenAI-compatible lain tetap aman.
+def test_model_cadangan_tidak_dikirim_ke_penyedia_lain(monkeypatch):
+    catatan: list[dict] = []
+    _siapkan_model_cadangan(
+        monkeypatch,
+        "http://localhost:1234/v1",
+        "model-lokal,model-cadangan",
+        catatan,
+    )
+    isi, mode = llm.generate_reply("halo")
+    assert (isi, mode) == ("Jawaban uji.", "llm")
+    assert catatan[0]["model"] == "model-lokal"
+    assert "extra_body" not in catatan[0]
+
+
+# Tes: satu model saja di OpenRouter tidak perlu daftar "models",
+# panggilan tetap seperti biasa.
+def test_satu_model_openrouter_tanpa_daftar_cadangan(monkeypatch):
+    catatan: list[dict] = []
+    _siapkan_model_cadangan(
+        monkeypatch,
+        "https://openrouter.ai/api/v1",
+        "z-ai/glm-5.3:free",
+        catatan,
+    )
+    isi, mode = llm.generate_reply("halo")
+    assert (isi, mode) == ("Jawaban uji.", "llm")
+    assert catatan[0]["model"] == "z-ai/glm-5.3:free"
+    assert "extra_body" not in catatan[0]
+
+
+# Tes: pemecahan LLM_MODEL membuang entri kosong dan nama berulang,
+# dan LLM_MODEL yang isinya hanya koma/spasi dianggap belum
+# terkonfigurasi sehingga backend menjawab mode stub.
+def test_daftar_model_bersih_dan_kosong_jadi_stub(monkeypatch):
+    monkeypatch.setattr(settings, "llm_model", " model-a,, model-b ,model-a, ")
+    assert llm._daftar_model() == ["model-a", "model-b"]
+    monkeypatch.setattr(settings, "llm_api_key", "kunci-uji")
+    monkeypatch.setattr(settings, "llm_model", " , ,")
+    isi, mode = llm.generate_reply("halo")
+    assert mode == "stub"

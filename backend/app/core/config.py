@@ -6,6 +6,9 @@ class Settings(BaseSettings):
     secret_key: str = "ganti-di-env"
     llm_api_key: str = ""
     llm_base_url: str = ""
+    # Boleh beberapa model dipisah koma: pertama utama, sisanya
+    # cadangan berurutan (dikirim sebagai "models" hanya ke
+    # OpenRouter; penyedia lain memakai model pertama saja).
     llm_model: str = ""
     api_key: str = ""  # kosong = auth mati (mode dev)
     # RAG (#25): kunci embedding Gemini opsional (kosong = TF-IDF lokal)

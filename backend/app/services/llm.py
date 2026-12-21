@@ -12,6 +12,10 @@ Perubahan dibanding versi lama:
    tidak menggantung bila Mercury lambat.
 3. Gangguan API (timeout, putus koneksi, error server) ditangkap dan
    dibalas dengan pesan penjelasan, bukan error 500 mentah.
+4. LLM_MODEL boleh berisi beberapa model dipisah koma (22 Des 2026,
+   pilihan OpenRouter): urutan pertama model utama, sisanya cadangan
+   berurutan yang dikirim sebagai "models" hanya ke OpenRouter.
+   Provider lain tetap menerima model pertama saja.
 """
 
 from openai import APIError, OpenAI
@@ -21,7 +25,7 @@ from app.core.config import settings
 # Pesan yang dikembalikan bila model menjawab kosong atau API gagal.
 # Teksnya menjelaskan penyebabnya dan menyarankan langkah berikutnya.
 PESAN_BALASAN_KOSONG = (
-    "Mercury mengembalikan balasan kosong untuk pesan ini. "
+    "Model bahasa mengembalikan balasan kosong untuk pesan ini. "
     "Coba kirim ulang dengan pesan yang lebih pendek, "
     "atau potong kode yang ditempel menjadi beberapa bagian."
 )
@@ -82,20 +86,44 @@ PROMPT_SISTEM = (
 )
 
 
-# True bila kunci API dan nama model LLM sudah terisi di .env.
+# Memecah LLM_MODEL menjadi daftar nama model yang bersih.
+# LLM_MODEL boleh berisi satu model, atau beberapa model dipisah koma
+# untuk cadangan berurutan (mis. model gratis OpenRouter). Spasi di
+# sekitar koma dibuang, entri kosong dilewati, dan nama yang berulang
+# hanya diambil sekali supaya urutan cadangan tetap masuk akal.
+def _daftar_model() -> list[str]:
+    daftar: list[str] = []
+    for nama in settings.llm_model.split(","):
+        nama = nama.strip()
+        if nama and nama not in daftar:
+            daftar.append(nama)
+    return daftar
+
+
+# True bila kunci API dan minimal satu nama model LLM terisi di .env.
 def _llm_configured() -> bool:
-    return bool(settings.llm_api_key) and bool(settings.llm_model)
+    return bool(settings.llm_api_key) and bool(_daftar_model())
 
 
 # Memanggil API model sekali dan mengembalikan (isi, finish_reason).
 # finish_reason "length" berarti jawaban terpotong batas token, jadi
-# pemanggil bisa mengulang dengan batas yang lebih besar.
+# pemanggil bisa mengulang dengan batas yang lebih besar. Bila
+# LLM_MODEL berisi beberapa model dan penyedianya OpenRouter, daftar
+# lengkapnya dikirim sebagai "models" lewat extra_body (parameter
+# khusus OpenRouter, bukan bagian standar OpenAI) supaya OpenRouter
+# otomatis mencoba model cadangan berikutnya bila model utama sibuk
+# atau kena batas. Penyedia lain tidak mengenal "models", jadi untuk
+# mereka hanya model pertama yang dikirim seperti biasa.
 def _panggil_model(client: OpenAI, messages: list[dict], maks_token: int) -> tuple[str, str]:
-    resp = client.chat.completions.create(
-        model=settings.llm_model,
-        messages=messages,
-        max_tokens=maks_token,
-    )
+    daftar = _daftar_model()
+    parameter: dict = {
+        "model": daftar[0],
+        "messages": messages,
+        "max_tokens": maks_token,
+    }
+    if len(daftar) > 1 and "openrouter" in settings.llm_base_url.lower():
+        parameter["extra_body"] = {"models": daftar}
+    resp = client.chat.completions.create(**parameter)
     pilihan = resp.choices[0]
     isi = (pilihan.message.content or "").strip()
     return isi, pilihan.finish_reason or ""
