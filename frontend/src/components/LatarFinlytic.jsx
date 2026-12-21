@@ -96,19 +96,32 @@ function buatTitikHalaman() {
   geometri.setAttribute("position", new THREE.Float32BufferAttribute(posisi, 3));
   geometri.setAttribute("color", new THREE.Float32BufferAttribute(warna, 3));
   const bahan = new THREE.ShaderMaterial({
-    uniforms: { ukuran: { value: 30 } },
+    // waktu dan kekuatan diperbarui loop animasi tiap bingkai.
+    uniforms: { ukuran: { value: 30 }, waktu: { value: 0 }, kekuatan: { value: 1 } },
     vertexShader: `
       uniform float ukuran;
+      uniform float waktu;
+      uniform float kekuatan;
       varying vec3 vWarna;
+      varying float vKilau;
       void main() {
         vWarna = color;
-        vec4 mv = modelViewMatrix * vec4(position, 1.0);
+        // Gelombang napas halaman: tiap titik naik-turun mengikuti
+        // posisi x/z-nya, dihitung GPU sehingga murah untuk laptop.
+        vec3 pos = position;
+        float fase = pos.x * 1.35 + pos.z * 1.05;
+        pos.y += sin(waktu * 1.25 + fase) * 0.05 * kekuatan;
+        pos.x += sin(waktu * 0.8 + pos.z * 1.6) * 0.015 * kekuatan;
+        // Kilau bergantian antar titik agar partikel terasa hidup.
+        vKilau = 0.78 + 0.22 * sin(waktu * 1.7 + fase * 2.3);
+        vec4 mv = modelViewMatrix * vec4(pos, 1.0);
         gl_PointSize = ukuran / -mv.z;
         gl_Position = projectionMatrix * mv;
       }
     `,
     fragmentShader: `
       varying vec3 vWarna;
+      varying float vKilau;
       void main() {
         vec2 c = gl_PointCoord - 0.5;
         float d = length(c);
@@ -116,7 +129,7 @@ function buatTitikHalaman() {
         float lembut = smoothstep(0.5, 0.18, d);
         // Lebih terang agar buku jelas menembus panel transparan,
         // tetapi tetap di belakang teks hero.
-        gl_FragColor = vec4(vWarna * 0.95, lembut * 0.68);
+        gl_FragColor = vec4(vWarna * 0.95 * vKilau, lembut * 0.68);
       }
     `,
     transparent: true,
@@ -161,7 +174,8 @@ export default function LatarFinlytic() {
     buku.add(buatPermukaanHalaman(1, 0x2a1c11, 1.06, 0.16));
     buku.add(buatPermukaanHalaman(-1, 0x10150f));
     buku.add(buatPermukaanHalaman(1, 0x10150f));
-    buku.add(buatTitikHalaman());
+    const titikHalaman = buatTitikHalaman();
+    buku.add(titikHalaman);
     kelompok.add(buku);
     adegan.add(kelompok);
     // Dasar posisi buku diubah aturUkuran, animasi hanya menambah goyangan.
@@ -195,26 +209,64 @@ export default function LatarFinlytic() {
     };
     window.addEventListener("pointermove", gerakPenunjuk);
 
+    // Gerak dikurangi (mis. efek animasi Windows dimatikan) tidak lagi
+    // membekukan buku total: gerakan dibuat jauh lebih pelan dan kecil,
+    // tetapi tetap terlihat hidup dan miring penunjuk tetap bekerja.
     const kurangGerak = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const skalaGerak = kurangGerak ? 0.22 : 1;
+    titikHalaman.material.uniforms.kekuatan.value = skalaGerak;
     let bingkai = 0;
-    const jam = new THREE.Clock();
+    let berjalan = false;
+    let waktuAnimasi = 0;
+    let capTerakhir = 0;
 
-    // Animasi utama: buku bergoyang dan berayun sangat pelan saja.
-    // Gerak dikurangi membuat buku diam pada posisi dasarnya.
-    const animasi = () => {
-      const t = kurangGerak ? 0 : jam.getElapsedTime();
-      buku.rotation.y = Math.sin(t * 0.14) * 0.16;
-      buku.position.y = dasarBukuY + Math.sin(t * 0.5) * 0.07;
-      kelompok.rotation.y += (target.x - kelompok.rotation.y) * 0.03;
-      kelompok.rotation.x += (target.y - kelompok.rotation.x) * 0.03;
+    // Animasi utama: buku berayun, mengambang naik-turun, dan partikel
+    // halamannya bergelombang lewat uniform waktu pada shader.
+    // Amplitudo dan kecepatan cukup besar agar gerakannya jelas
+    // terlihat, bukan lagi ayunan 45 detik yang tampak diam.
+    const animasi = (cap) => {
+      if (!berjalan) return;
+      const selang = capTerakhir ? Math.min((cap - capTerakhir) / 1000, 0.05) : 0;
+      capTerakhir = cap;
+      waktuAnimasi += selang * (kurangGerak ? 0.35 : 1);
+      const t = waktuAnimasi;
+      buku.rotation.y = Math.sin(t * 0.38) * 0.24 * skalaGerak;
+      buku.rotation.z = Math.sin(t * 0.27) * 0.025 * skalaGerak;
+      buku.position.y = dasarBukuY + Math.sin(t * 0.95) * 0.13 * skalaGerak;
+      kelompok.rotation.y += (target.x - kelompok.rotation.y) * 0.04;
+      kelompok.rotation.x += (target.y - kelompok.rotation.x) * 0.04;
+      titikHalaman.material.uniforms.waktu.value = t;
       renderer.render(adegan, kamera);
-      if (!kurangGerak) bingkai = requestAnimationFrame(animasi);
+      bingkai = requestAnimationFrame(animasi);
     };
-    animasi();
+
+    // Memulai loop animasi bila belum berjalan.
+    const mulaiAnimasi = () => {
+      if (berjalan) return;
+      berjalan = true;
+      capTerakhir = 0;
+      bingkai = requestAnimationFrame(animasi);
+    };
+
+    // Menghentikan loop agar GPU tidak bekerja saat tab tersembunyi.
+    const hentiAnimasi = () => {
+      berjalan = false;
+      cancelAnimationFrame(bingkai);
+    };
+
+    // Tab disembunyikan: berhenti menggambar; ditampilkan lagi: lanjut
+    // dari waktu animasi terakhir, tanpa lompatan posisi.
+    const tanganiVisibilitas = () => {
+      if (document.hidden) hentiAnimasi();
+      else mulaiAnimasi();
+    };
+    document.addEventListener("visibilitychange", tanganiVisibilitas);
+    mulaiAnimasi();
 
     // Pembersihan saat komponen dilepas.
     return () => {
-      cancelAnimationFrame(bingkai);
+      hentiAnimasi();
+      document.removeEventListener("visibilitychange", tanganiVisibilitas);
       window.removeEventListener("resize", aturUkuran);
       window.removeEventListener("pointermove", gerakPenunjuk);
       adegan.traverse((objek) => {
