@@ -15,7 +15,9 @@ Perubahan dibanding versi lama:
 4. LLM_MODEL boleh berisi beberapa model dipisah koma (22 Des 2026,
    pilihan OpenRouter): urutan pertama model utama, sisanya cadangan
    berurutan yang dikirim sebagai "models" hanya ke OpenRouter.
-   Provider lain tetap menerima model pertama saja.
+   OpenRouter menerima maksimal 3 model, jadi hanya 3 pertama yang
+   dipakai dan sisanya diabaikan. Provider lain tetap menerima model
+   pertama saja.
 5. Galat API dicatat ke log server (status HTTP + pesan penyedia,
    tanpa kunci API) supaya penyebabnya terlihat di terminal backend.
 """
@@ -51,6 +53,12 @@ PESAN_API_GAGAL = (
 # panggilan diulang sekali dengan batas dua kali lipat.
 MAKS_TOKEN_BALASAN = 2048
 
+# Batas jumlah model pada parameter "models" OpenRouter. Galat nyata
+# 22 Des 2026 menunjukkan daftar berisi lebih dari 3 model ditolak
+# dengan status 400, jadi backend hanya mengirim 3 model pertama
+# dari LLM_MODEL dan mengabaikan sisanya.
+MAKS_MODEL_OPENROUTER = 3
+
 # Catatan jujur yang ditempel bila jawaban tetap terpotong setelah
 # pengulangan, supaya pengguna tahu jawabannya belum utuh.
 CATATAN_TERPOTONG = "\n\n_(Jawaban terpotong karena batas panjang.)_"
@@ -66,8 +74,25 @@ CATATAN_TERPOTONG = "\n\n_(Jawaban terpotong karena batas panjang.)_"
 # diikuti. Sejak mode otomatis (chat_otomatis.py), chip Cari web /
 # Tanya dokumen hanya pilihan manual — prompt tidak lagi menyuruh
 # pengguna menyalakannya dulu sebelum bertanya.
+# Temuan uji 22 Des 2026: sejak LLM diganti model gratis OpenRouter,
+# model Nemotron membuat VITY mengaku "model bahasa yang dilatih
+# para peneliti NVIDIA". Karena itu prompt menegaskan identitas VITY
+# sebagai asisten buatan tim pengembangnya sendiri; model bahasa di
+# belakangnya bisa berganti dan bukan identitasnya, jadi VITY tidak
+# boleh mengaku buatan perusahaan model mana pun.
 PROMPT_SISTEM = (
-    "Kamu adalah VITY, asisten virtual pribadi yang ramah. "
+    "Kamu adalah VITY, asisten virtual pribadi yang ramah, dibuat "
+    "oleh tim pengembang VITY. Model bahasa yang menjalankanmu di "
+    "belakang layar bisa berganti-ganti sesuai konfigurasi "
+    "pengembang dan bukan identitasmu: jangan pernah mengaku "
+    "sebagai model bahasa buatan NVIDIA, Google, Z.ai, OpenAI, "
+    "atau perusahaan lain, dan jangan mengaku dilatih oleh "
+    "peneliti perusahaan mana pun. Bila ditanya kamu model apa "
+    "atau buatan siapa, jawab jujur dan singkat bahwa kamu VITY, "
+    "asisten virtual pribadi buatan tim pengembang VITY, yang "
+    "memakai model bahasa yang dikonfigurasi pengembang — tanpa "
+    "mengklaim nama model atau perusahaan pembuatnya sebagai "
+    "identitasmu.\n\n"
     "Jawablah dalam bahasa Indonesia yang jelas dan ringkas, "
     "kecuali pengguna memakai bahasa lain.\n\n"
     "Kemampuanmu:\n"
@@ -117,12 +142,14 @@ def _llm_configured() -> bool:
 # Memanggil API model sekali dan mengembalikan (isi, finish_reason).
 # finish_reason "length" berarti jawaban terpotong batas token, jadi
 # pemanggil bisa mengulang dengan batas yang lebih besar. Bila
-# LLM_MODEL berisi beberapa model dan penyedianya OpenRouter, daftar
-# lengkapnya dikirim sebagai "models" lewat extra_body (parameter
-# khusus OpenRouter, bukan bagian standar OpenAI) supaya OpenRouter
-# otomatis mencoba model cadangan berikutnya bila model utama sibuk
-# atau kena batas. Penyedia lain tidak mengenal "models", jadi untuk
-# mereka hanya model pertama yang dikirim seperti biasa.
+# LLM_MODEL berisi beberapa model dan penyedianya OpenRouter, maksimal
+# 3 model pertama dikirim sebagai "models" lewat extra_body
+# (parameter khusus OpenRouter, bukan bagian standar OpenAI) supaya
+# OpenRouter otomatis mencoba model cadangan berikutnya bila model
+# utama sibuk atau kena batas; model setelah urutan ketiga diabaikan
+# karena OpenRouter menolak daftar yang lebih panjang. Penyedia lain
+# tidak mengenal "models", jadi untuk mereka hanya model pertama yang
+# dikirim seperti biasa.
 def _panggil_model(client: OpenAI, messages: list[dict], maks_token: int) -> tuple[str, str]:
     daftar = _daftar_model()
     parameter: dict = {
@@ -131,7 +158,7 @@ def _panggil_model(client: OpenAI, messages: list[dict], maks_token: int) -> tup
         "max_tokens": maks_token,
     }
     if len(daftar) > 1 and "openrouter" in settings.llm_base_url.lower():
-        parameter["extra_body"] = {"models": daftar}
+        parameter["extra_body"] = {"models": daftar[:MAKS_MODEL_OPENROUTER]}
     resp = client.chat.completions.create(**parameter)
     pilihan = resp.choices[0]
     isi = (pilihan.message.content or "").strip()

@@ -123,6 +123,22 @@ def test_prompt_sistem_mengenal_kemampuan_vity(monkeypatch):
     assert "tidak bisa mengirim email" in sistem["content"]
 
 
+# Tes: prompt sistem menegaskan identitas VITY sebagai asisten
+# buatan tim pengembangnya, bukan model buatan perusahaan di
+# belakangnya. Temuan uji 22 Des 2026: model Nemotron lewat
+# OpenRouter membuat VITY mengaku dilatih peneliti NVIDIA.
+def test_prompt_sistem_tidak_mengaku_buatan_perusahaan_model():
+    prompt = llm.PROMPT_SISTEM
+    assert "dibuat oleh tim pengembang VITY" in prompt
+    assert "bukan identitasmu" in prompt
+    for perusahaan in ("NVIDIA", "Google", "Z.ai", "OpenAI"):
+        assert f"buatan {perusahaan}" in prompt or perusahaan in prompt
+    assert "jangan mengaku dilatih" in prompt
+    # Bila ditanya modelnya, jawab jujur memakai model yang
+    # dikonfigurasi pengembang tanpa mengklaim pembuatnya.
+    assert "model bahasa yang dikonfigurasi pengembang" in prompt
+
+
 # Tes: jawaban normal cukup satu panggilan dengan batas token baru.
 def test_jawaban_normal_satu_panggilan(monkeypatch):
     catatan: list[int] = []
@@ -175,6 +191,33 @@ def test_model_cadangan_dikirim_ke_openrouter(monkeypatch):
         "https://openrouter.ai/api/v1",
         "z-ai/glm-5.3:free, google/gemma-4-31b-it:free,"
         " nvidia/nemotron-3.5-lightning:free",
+        catatan,
+    )
+    isi, mode = llm.generate_reply("halo")
+    assert (isi, mode) == ("Jawaban uji.", "llm")
+    assert len(catatan) == 1
+    assert catatan[0]["model"] == "z-ai/glm-5.3:free"
+    assert catatan[0]["extra_body"] == {
+        "models": [
+            "z-ai/glm-5.3:free",
+            "google/gemma-4-31b-it:free",
+            "nvidia/nemotron-3.5-lightning:free",
+        ]
+    }
+
+
+# Tes: OpenRouter menolak daftar "models" berisi lebih dari 3 model
+# (galat 400 pada 22 Des 2026), jadi LLM_MODEL berisi 5 model hanya
+# mengirim 3 model pertama dan mengabaikan dua sisanya.
+def test_model_cadangan_openrouter_dibatasi_tiga(monkeypatch):
+    catatan: list[dict] = []
+    _siapkan_model_cadangan(
+        monkeypatch,
+        "https://openrouter.ai/api/v1",
+        "z-ai/glm-5.3:free,google/gemma-4-31b-it:free,"
+        "nvidia/nemotron-3.5-lightning:free,"
+        "nvidia/nemotron-3-ultra-550b-a55b:free,"
+        "nvidia/nemotron-3.5-super-vl:free",
         catatan,
     )
     isi, mode = llm.generate_reply("halo")
