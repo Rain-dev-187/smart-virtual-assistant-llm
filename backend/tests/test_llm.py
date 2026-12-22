@@ -189,19 +189,19 @@ def test_model_cadangan_dikirim_ke_openrouter(monkeypatch):
     _siapkan_model_cadangan(
         monkeypatch,
         "https://openrouter.ai/api/v1",
-        "z-ai/glm-5.3:free, google/gemma-4-31b-it:free,"
-        " nvidia/nemotron-3.5-lightning:free",
+        "nvidia/nemotron-3.5-lightning:free, google/gemma-4-31b-it:free,"
+        " z-ai/glm-5.3:free",
         catatan,
     )
     isi, mode = llm.generate_reply("halo")
     assert (isi, mode) == ("Jawaban uji.", "llm")
     assert len(catatan) == 1
-    assert catatan[0]["model"] == "z-ai/glm-5.3:free"
+    assert catatan[0]["model"] == "nvidia/nemotron-3.5-lightning:free"
     assert catatan[0]["extra_body"] == {
         "models": [
-            "z-ai/glm-5.3:free",
-            "google/gemma-4-31b-it:free",
             "nvidia/nemotron-3.5-lightning:free",
+            "google/gemma-4-31b-it:free",
+            "z-ai/glm-5.3:free",
         ]
     }
 
@@ -214,21 +214,21 @@ def test_model_cadangan_openrouter_dibatasi_tiga(monkeypatch):
     _siapkan_model_cadangan(
         monkeypatch,
         "https://openrouter.ai/api/v1",
-        "z-ai/glm-5.3:free,google/gemma-4-31b-it:free,"
-        "nvidia/nemotron-3.5-lightning:free,"
-        "nvidia/nemotron-3-ultra-550b-a55b:free,"
-        "nvidia/nemotron-3.5-super-vl:free",
+        "nvidia/nemotron-3.5-lightning:free,google/gemma-4-31b-it:free,"
+        "z-ai/glm-5.3:free,"
+        "nvidia/nemotron-3.5-super-vl:free,"
+        "nvidia/nemotron-3-ultra-550b-a55b:free",
         catatan,
     )
     isi, mode = llm.generate_reply("halo")
     assert (isi, mode) == ("Jawaban uji.", "llm")
     assert len(catatan) == 1
-    assert catatan[0]["model"] == "z-ai/glm-5.3:free"
+    assert catatan[0]["model"] == "nvidia/nemotron-3.5-lightning:free"
     assert catatan[0]["extra_body"] == {
         "models": [
-            "z-ai/glm-5.3:free",
-            "google/gemma-4-31b-it:free",
             "nvidia/nemotron-3.5-lightning:free",
+            "google/gemma-4-31b-it:free",
+            "z-ai/glm-5.3:free",
         ]
     }
 
