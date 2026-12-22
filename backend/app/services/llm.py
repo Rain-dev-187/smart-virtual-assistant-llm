@@ -16,11 +16,20 @@ Perubahan dibanding versi lama:
    pilihan OpenRouter): urutan pertama model utama, sisanya cadangan
    berurutan yang dikirim sebagai "models" hanya ke OpenRouter.
    Provider lain tetap menerima model pertama saja.
+5. Galat API dicatat ke log server (status HTTP + pesan penyedia,
+   tanpa kunci API) supaya penyebabnya terlihat di terminal backend.
 """
+
+import logging
 
 from openai import APIError, OpenAI
 
 from app.core.config import settings
+
+# Pencatat log server untuk galat API LLM, supaya penyebab kegagalan
+# (401 kunci salah, 404 kebijakan data model gratis, 429 batas, dll.)
+# terlihat di terminal backend, bukan tertelan diam-diam.
+pencatat = logging.getLogger(__name__)
 
 # Pesan yang dikembalikan bila model menjawab kosong atau API gagal.
 # Teksnya menjelaskan penyebabnya dan menyarankan langkah berikutnya.
@@ -129,6 +138,21 @@ def _panggil_model(client: OpenAI, messages: list[dict], maks_token: int) -> tup
     return isi, pilihan.finish_reason or ""
 
 
+# Mencatat galat API LLM ke log server: status HTTP (bila ada) dan
+# pesan galat dari penyedia. Kunci API tidak pernah ikut tercatat —
+# bila pesan galat kebetulan memuatnya, bagian itu disamarkan dulu.
+def _catat_galat_api(galat: APIError) -> None:
+    status = getattr(galat, "status_code", None)
+    pesan = str(galat)
+    if settings.llm_api_key:
+        pesan = pesan.replace(settings.llm_api_key, "***")
+    pencatat.error(
+        "Panggilan API LLM gagal (status %s): %s",
+        status if status is not None else "tanpa status HTTP",
+        pesan,
+    )
+
+
 # Menghasilkan balasan LLM untuk satu pesan (plus riwayat opsional).
 # Mengembalikan (reply, mode) dengan mode 'stub', 'llm', atau 'error';
 # balasan kosong dan gangguan API diganti pesan penjelasan, dan
@@ -167,8 +191,11 @@ def generate_reply(message: str, history: list[dict] | None = None) -> tuple[str
             isi, alasan_selesai = _panggil_model(
                 client, messages, MAKS_TOKEN_BALASAN * 2
             )
-    except APIError:
-        # Gangguan jaringan/API tidak boleh meledak menjadi HTTP 500.
+    except APIError as galat:
+        # Gangguan jaringan/API tidak boleh meledak menjadi HTTP 500,
+        # tetapi penyebabnya dicatat ke log server supaya bisa
+        # didiagnosis dari terminal backend.
+        _catat_galat_api(galat)
         return PESAN_API_GAGAL, "error"
 
     # Model kadang menjawab dengan isi kosong, terutama untuk pesan

@@ -10,7 +10,10 @@ import os
 # Pakai SQLite lokal untuk test (sebelum app diimpor & engine dibuat)
 os.environ.setdefault("DATABASE_URL", "sqlite:///./test-vity.db")
 
+import logging
 from types import SimpleNamespace
+
+from openai import APIError
 
 from app.core.config import settings
 from app.services import llm
@@ -230,3 +233,59 @@ def test_daftar_model_bersih_dan_kosong_jadi_stub(monkeypatch):
     monkeypatch.setattr(settings, "llm_model", " , ,")
     isi, mode = llm.generate_reply("halo")
     assert mode == "stub"
+
+
+# Membuat klien palsu yang selalu gagal dengan galat API tertentu,
+# untuk tes pencatatan galat ke log server.
+def _klien_gagal(galat):
+    # Meniru client.chat.completions.create yang melempar galat API.
+    def create(**parameter):
+        raise galat
+
+    return SimpleNamespace(
+        chat=SimpleNamespace(completions=SimpleNamespace(create=create))
+    )
+
+
+# Membuat galat API palsu dengan pesan dan status HTTP tertentu
+# (status None meniru galat koneksi yang tidak punya status HTTP),
+# tanpa bergantung pada pustaka HTTP di balik SDK OpenAI.
+def _galat_palsu(pesan, status):
+    galat = APIError(pesan, request=SimpleNamespace(headers={}), body=None)
+    if status is not None:
+        galat.status_code = status
+    return galat
+
+
+# Tes: galat API (mis. 404 kebijakan data model gratis OpenRouter)
+# menghasilkan mode error dengan pesan jujur yang sama, dan penyebabnya
+# tercatat di log server berisi status HTTP serta pesan penyedia —
+# tanpa kunci API, walau pesan galatnya kebetulan memuat kunci itu.
+def test_galat_api_tercatat_di_log_tanpa_kunci(monkeypatch, caplog):
+    kunci = "kunci-rahasia-uji"
+    galat = _galat_palsu(f"No endpoints found for model (kunci {kunci})", 404)
+    monkeypatch.setattr(settings, "llm_api_key", kunci)
+    monkeypatch.setattr(settings, "llm_base_url", "https://openrouter.ai/api/v1")
+    monkeypatch.setattr(settings, "llm_model", "model-uji:free")
+    monkeypatch.setattr(llm, "OpenAI", lambda **kwargs: _klien_gagal(galat))
+    with caplog.at_level(logging.ERROR, logger=llm.__name__):
+        isi, mode = llm.generate_reply("halo")
+    assert (isi, mode) == (llm.PESAN_API_GAGAL, "error")
+    assert "404" in caplog.text
+    assert "No endpoints found" in caplog.text
+    assert kunci not in caplog.text
+
+
+# Tes: galat koneksi yang tidak punya status HTTP tetap tercatat di
+# log server dan menghasilkan mode error yang sama.
+def test_galat_koneksi_tercatat_di_log(monkeypatch, caplog):
+    galat = _galat_palsu("Connection error.", None)
+    monkeypatch.setattr(settings, "llm_api_key", "kunci-uji")
+    monkeypatch.setattr(settings, "llm_base_url", "https://openrouter.ai/api/v1")
+    monkeypatch.setattr(settings, "llm_model", "model-uji:free")
+    monkeypatch.setattr(llm, "OpenAI", lambda **kwargs: _klien_gagal(galat))
+    with caplog.at_level(logging.ERROR, logger=llm.__name__):
+        isi, mode = llm.generate_reply("halo")
+    assert (isi, mode) == (llm.PESAN_API_GAGAL, "error")
+    assert "tanpa status HTTP" in caplog.text
+    assert "kunci-uji" not in caplog.text
