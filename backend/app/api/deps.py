@@ -7,6 +7,8 @@ Kalau API_KEY di .env masih kosong, auth dimatikan (mode dev) supaya anggota
 tim bisa langsung mencoba tanpa setup tambahan.
 """
 
+import hmac
+
 from fastapi import Header, HTTPException
 
 from app.core.config import settings
@@ -18,7 +20,8 @@ from app.services.auth import decode_access_token
 def require_api_key(x_api_key: str | None = Header(default=None)) -> None:
     if not settings.api_key:
         return  # mode dev: auth mati
-    if x_api_key != settings.api_key:
+    # Perbandingan constant-time agar waktu respons tidak membocorkan kunci.
+    if not hmac.compare_digest(x_api_key or "", settings.api_key):
         raise HTTPException(
             status_code=401,
             detail="API key salah atau hilang. Kirim header X-API-Key.",

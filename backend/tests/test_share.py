@@ -163,3 +163,21 @@ def test_share_tanpa_api_key_401(monkeypatch, tmp_path):
         "/api/share", files=berkas, headers={"X-API-Key": "kunci-benar"}
     )
     assert r.status_code == 503
+
+
+# Tes: berkas bukan gambar ditolak 415 walau content-type mengaku gambar.
+def test_share_bukan_gambar_415(monkeypatch, tmp_path):
+    pasang_drive_palsu(monkeypatch, tmp_path)
+    r = client.post(
+        "/api/share", files={"file": ("jahat.png", b"#!/bin/sh\necho halo", "image/png")}
+    )
+    assert r.status_code == 415
+
+
+# Tes: content-type yang tidak cocok dengan magic bytes ditolak 415.
+def test_share_content_type_tidak_cocok_415(monkeypatch, tmp_path):
+    pasang_drive_palsu(monkeypatch, tmp_path)
+    r = client.post(
+        "/api/share", files={"file": ("gambar.jpg", PNG_KECIL, "image/jpeg")}
+    )
+    assert r.status_code == 415

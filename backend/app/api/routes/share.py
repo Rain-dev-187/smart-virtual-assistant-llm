@@ -41,6 +41,19 @@ KUNCI = os.environ.get(
 BATAS_BYTE = 20 * 1024 * 1024  # 20 MB
 
 
+# Deteksi jenis gambar dari magic bytes awal berkas, bukan dari nama/content-type kiriman klien.
+def _jenis_gambar(data: bytes) -> str | None:
+    if data.startswith(b"\x89PNG\r\n\x1a\n"):
+        return "image/png"
+    if data.startswith(b"\xff\xd8\xff"):
+        return "image/jpeg"
+    if data.startswith((b"GIF87a", b"GIF89a")):
+        return "image/gif"
+    if len(data) >= 12 and data[:4] == b"RIFF" and data[8:12] == b"WEBP":
+        return "image/webp"
+    return None
+
+
 @router.post("/share")
 async def bagikan(file: UploadFile = File(...), _auth: None = Depends(require_api_key)):
     """Terima satu file gambar, unggah ke Drive, kembalikan link publiknya."""
@@ -63,13 +76,20 @@ async def bagikan(file: UploadFile = File(...), _auth: None = Depends(require_ap
         raise HTTPException(status_code=400, detail="File kosong.")
     if len(data) > BATAS_BYTE:
         raise HTTPException(status_code=413, detail="File terlalu besar (maks 20 MB).")
+    # Hanya gambar asli yang boleh dibagikan: content-type harus cocok dengan magic bytes.
+    jenis = _jenis_gambar(data)
+    if jenis is None or (file.content_type or "").lower() != jenis:
+        raise HTTPException(
+            status_code=415,
+            detail="Hanya gambar PNG, JPEG, WebP, atau GIF yang boleh dibagikan.",
+        )
     try:
         creds = service_account.Credentials.from_service_account_file(
             KUNCI, scopes=["https://www.googleapis.com/auth/drive.file"]
         )
         drive = build("drive", "v3", credentials=creds)
         media = MediaIoBaseUpload(
-            io.BytesIO(data), mimetype=file.content_type or "image/jpeg"
+            io.BytesIO(data), mimetype=jenis
         )
         dibuat = (
             drive.files()
