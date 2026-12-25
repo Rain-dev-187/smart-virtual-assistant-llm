@@ -902,7 +902,7 @@ export default function ChatScreen({ onOpenDrawer, onOpenMenu, onToggleChatSide,
           wadahnya mengambil sisa tinggi (min-h-0 agar scroll bekerja),
           area scroll-nya mengisi penuh wadah itu. */}
       <div className="relative flex-1 min-h-0">
-      <div ref={areaChatRef} onScroll={tanganiScrollChat} className="gulir-memantul h-full overflow-y-auto no-scrollbar px-4 pt-4 pb-4 space-y-4" onClick={() => setMenu(null)}>
+      <div ref={areaChatRef} onScroll={tanganiScrollChat} className="gulir-memantul h-full overflow-y-auto no-scrollbar px-4 pt-[72px] pb-4 space-y-4" onClick={() => setMenu(null)}>
         {messages.map((m, idx) => {
           /* Chip pemisah hari: muncul hanya saat harinya ganti dari pesan
              sebelumnya — bukan jam di tiap pesan. */
