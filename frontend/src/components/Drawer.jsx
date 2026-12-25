@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from "react";
 import { I } from "./ui";
+import LogoKonektor from "./logoKonektor";
 import { labelWaktuDaftar, urutkanObrolan, obrolanUtama } from "../lib/chats";
 
 const PIN_ICON = (
@@ -205,7 +206,7 @@ export default function Drawer({
                 >
                   <span className="w-10 h-10 rounded-full bg-card2 flex items-center justify-center shrink-0 text-gray-300">
                     {r.wa ? (
-                      <span className="w-6 h-6 rounded-full bg-[#25d366] flex items-center justify-center text-white text-[13px]">◉</span>
+                      <span className="w-6 h-6 rounded-full bg-[#25d366] flex items-center justify-center"><LogoKonektor nama="WhatsApp" warna="#fff" /></span>
                     ) : (
                       I.chat
                     )}
@@ -242,7 +243,7 @@ export default function Drawer({
               onClick={() => onOpenSheet("saluran")}
               className="w-full flex items-center gap-3 px-5 py-3 text-left"
             >
-              <span className="w-8 h-8 rounded-full bg-[#25d366] flex items-center justify-center text-white text-lg">◉</span>
+              <span className="w-8 h-8 rounded-full bg-[#25d366] flex items-center justify-center"><LogoKonektor nama="WhatsApp" warna="#fff" /></span>
               <span className="text-[17px] text-white">WhatsApp</span>
               <span className="ml-auto w-2.5 h-2.5 rounded-full bg-accent" />
             </button>

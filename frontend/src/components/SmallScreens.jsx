@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 import { SheetHeader, SectionTitle, I, ServiceTile } from "./ui";
+import LogoKonektor from "./logoKonektor";
 
 /* Panel penjelasan yang dibuka-tutup dari satu baris yang bisa diklik. */
 function PanelKlik({ judul, ikon, terbuka, onKlik, children }) {
@@ -169,7 +170,7 @@ export function Saluran({ onBack, bare = false }) {
       <div className="mx-4 bg-card2 rounded-3xl">
         <PanelKlik
           judul="WhatsApp"
-          ikon={<ServiceTile bg="#25d366" size={48}>◉</ServiceTile>}
+          ikon={<ServiceTile bg="#25d366" size={48}><LogoKonektor nama="WhatsApp" warna="#fff" /></ServiceTile>}
           terbuka={terbuka}
           onKlik={() => setTerbuka(!terbuka)}
         >

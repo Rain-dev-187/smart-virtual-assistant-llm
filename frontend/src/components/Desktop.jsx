@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from "react";
 import { I, VityAvatar, SheetHeader, Lightbox, PdfViewer } from "./ui";
 import Drawer from "./Drawer";
+import LogoKonektor from "./logoKonektor";
 import { getDisplayName, setDisplayName, avatarApi, useAvatar } from "../lib/avatar";
 import { urlFileLampiranAsync } from "../lib/lampiran";
 
@@ -119,7 +120,7 @@ export function SearchModal({ onClose, onSelect }) {
                 {r.kind === "chat" ? (
                   I.chat
                 ) : (
-                  <span className="w-6 h-6 rounded-full bg-[#25d366] flex items-center justify-center text-white text-[13px]">◉</span>
+                  <span className="w-6 h-6 rounded-full bg-[#25d366] flex items-center justify-center"><LogoKonektor nama="WhatsApp" warna="#fff" /></span>
                 )}
               </span>
               <span className="flex-1 min-w-0">
