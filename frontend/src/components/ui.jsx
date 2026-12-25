@@ -653,7 +653,7 @@ export function MobileTabBar({ view, onView, onOpenMenu }) {
   ];
   return (
     <nav
-      className="md:hidden shrink-0 flex justify-around px-8 pt-2 bg-[#171717]"
+      className="md:hidden shrink-0 flex justify-around px-8 pt-2 bg-[#0a0f0b]"
       style={{ paddingBottom: "max(0.5rem, env(safe-area-inset-bottom))" }}
     >
       {tabs.map((t) => {

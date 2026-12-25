@@ -6,11 +6,18 @@
    teks gelap, aksen gelap pakai teks putih. */
 
 export const THEME_KEY = "vity_theme";
-export const DEFAULT_ACCENT = "#0a84ff";
+export const DEFAULT_ACCENT = "#d8e04a"; // kuning kapur tema planet pikiran
 
 export function getTheme() {
   try {
-    return localStorage.getItem(THEME_KEY) || DEFAULT_ACCENT;
+    const tersimpan = localStorage.getItem(THEME_KEY);
+    /* Biru #0a84ff adalah default lama sebelum tema planet pikiran:
+       anggap belum memilih supaya ikut palet baru. Biru tetap bisa
+       dipilih lagi manual di Pengaturan > Umum. */
+    if (!tersimpan || tersimpan.toLowerCase() === "#0a84ff") {
+      return DEFAULT_ACCENT;
+    }
+    return tersimpan;
   } catch {
     return DEFAULT_ACCENT;
   }

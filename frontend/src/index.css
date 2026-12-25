@@ -8,7 +8,7 @@ html, body, #root {
 }
 
 body {
-  background-color: #171717;
+  background-color: #0a0f0b;
   /* Halaman tidak boleh geser ke samping: elemen fixed (modal pengaturan)
      ikut bergeser kalau halaman bisa di-scroll horizontal di HP. */
   overflow-x: clip;
@@ -197,17 +197,17 @@ body {
 }
 .aurora-a {
   width: 34rem; height: 34rem; left: -10rem; top: -12rem;
-  background: radial-gradient(circle at 35% 35%, rgba(10,132,255,.55), rgba(10,132,255,0) 65%);
+  background: radial-gradient(circle at 35% 35%, rgba(216,224,74,.40), rgba(216,224,74,0) 65%);
   animation: aurora-drift 16s ease-in-out infinite alternate;
 }
 .aurora-b {
   width: 30rem; height: 30rem; right: -9rem; top: 8%;
-  background: radial-gradient(circle at 60% 40%, rgba(168,85,247,.45), rgba(168,85,247,0) 65%);
+  background: radial-gradient(circle at 60% 40%, rgba(196,123,74,.42), rgba(196,123,74,0) 65%);
   animation: aurora-drift-2 20s ease-in-out infinite alternate;
 }
 .aurora-c {
   width: 26rem; height: 26rem; left: 32%; bottom: -14rem;
-  background: radial-gradient(circle at 50% 50%, rgba(20,184,166,.38), rgba(20,184,166,0) 65%);
+  background: radial-gradient(circle at 50% 50%, rgba(74,124,78,.40), rgba(74,124,78,0) 65%);
   animation: aurora-drift 24s ease-in-out infinite alternate-reverse;
 }
 .aurora-grid {

@@ -408,7 +408,7 @@ function AppInner() {
   }
 
   return (
-    <div className="h-full bg-[#171717]">
+    <div className="h-full bg-[#0a0f0b]">
       {/* ============ MOBILE (<md) ============ */}
       <div className="md:hidden h-full relative flex flex-col">
         <MobileTopBar

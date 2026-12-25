@@ -33,7 +33,7 @@ export function IconRail({ view, onView, onOpenChatSide, onOpenSearch, onOpenMen
     }`;
   const dot = <span className="absolute top-1.5 right-1.5 w-1.5 h-1.5 rounded-full bg-accent" />;
   return (
-    <nav className="w-[68px] shrink-0 h-full border-r border-white/10 flex flex-col items-center py-4 gap-1.5 bg-[#171717]">
+    <nav className="w-[68px] shrink-0 h-full border-r border-white/10 flex flex-col items-center py-4 gap-1.5 bg-[#0a0f0b]">
       <div className="mb-3">
         <VityAvatar size={40} label={false} />
       </div>
@@ -173,7 +173,7 @@ const GALERI_NAV = [
 
 export function GaleriSidebar({ filter, onFilter }) {
   return (
-    <div className="w-full h-full bg-[#171717] border-r border-white/10 py-4 overflow-y-auto no-scrollbar">
+    <div className="w-full h-full bg-[#0a0f0b] border-r border-white/10 py-4 overflow-y-auto no-scrollbar">
       <div className="px-4 pb-4">
         <div className="flex items-center gap-2 bg-card rounded-full px-4 py-2.5 text-gray-500">
           {I.search}
@@ -345,7 +345,7 @@ export function ProfilVity({ onEditAvatar } = {}) {
             onClick={() => setMenuPensil((v) => !v)}
             title="Opsi avatar"
             aria-label="Opsi avatar"
-            className="absolute bottom-1 right-1 w-8 h-8 rounded-full bg-card2 border-2 border-[#171717] flex items-center justify-center text-gray-300 hover:text-white"
+            className="absolute bottom-1 right-1 w-8 h-8 rounded-full bg-card2 border-2 border-[#0a0f0b] flex items-center justify-center text-gray-300 hover:text-white"
           >
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
               <path d="M17 3a2.8 2.8 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5z" />
@@ -532,7 +532,7 @@ export function ProfilVity({ onEditAvatar } = {}) {
 /* ---------- Panel kanan (desktop, tampilan chat) ---------- */
 export function RightPanel({ onClose, onEditAvatar }) {
   return (
-    <aside className="hidden xl:flex w-80 shrink-0 h-full border-l border-white/10 flex-col p-6 overflow-y-auto no-scrollbar bg-[#171717]">
+    <aside className="hidden xl:flex w-80 shrink-0 h-full border-l border-white/10 flex-col p-6 overflow-y-auto no-scrollbar bg-[#0a0f0b]">
       <div className="flex justify-end">
         <button onClick={onClose} className="text-gray-500 hover:text-white text-2xl leading-none" aria-label="Tutup panel">×</button>
       </div>

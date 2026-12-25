@@ -3,6 +3,8 @@ import { SheetHeader, SectionTitle } from "./ui";
 import { getTheme, setTheme, warnaTerang } from "../lib/theme";
 
 const THEMES = [
+  { name: "Planet", bg: "#d8e04a" },
+  { name: "Tembaga", bg: "#c47b4a" },
   { name: "Krem", bg: "#f5e9d6" },
   { name: "Biru", bg: "#0a84ff" },
   { name: "Biru muda", bg: "#30b0ff" },
@@ -72,7 +74,7 @@ export default function Umum({ onBack, bare = false }) {
   /* Warna tema tersimpan (bukan cuma centang): langsung mengubah aksen chat. */
   const [theme, setThemeState] = useState(() => {
     const i = THEMES.findIndex((t) => t.bg.toLowerCase() === getTheme().toLowerCase());
-    return i >= 0 ? i : 1; // default Biru
+    return i >= 0 ? i : 0; // default Planet
   });
   const pilihTema = (i) => {
     setThemeState(i);

@@ -138,7 +138,7 @@ export default function AvatarStudio({ onBack }) {
             key={t.key}
             onClick={() => setTab(t.key)}
             className={`flex-1 h-9 rounded-full text-[14px] transition-colors ${
-              tab === t.key ? "bg-[#171717] text-white" : "text-gray-400"
+              tab === t.key ? "bg-[#0a0f0b] text-white" : "text-gray-400"
             }`}
           >
             {t.label}
