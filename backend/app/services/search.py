@@ -17,6 +17,8 @@
 """
 
 import json
+import re
+from datetime import date
 import urllib.error
 import urllib.request
 
@@ -26,7 +28,7 @@ from app.services import llm
 URL_TAVILY = "https://api.tavily.com/search"
 # Batas hasil dari server: permintaan klien yang lebih besar dipotong
 # ke angka ini, supaya kuota Tavily tidak boros.
-MAKS_HASIL = 5
+MAKS_HASIL = 8
 # Batas waktu panggilan Tavily; lewat dari ini dianggap gagal bersih.
 BATAS_WAKTU_DETIK = 15
 # Cuplikan tiap sumber dipotong segini agar prompt LLM tidak membengkak.
@@ -79,10 +81,31 @@ def _bersihkan_hasil(hasil: object) -> dict | None:
 def _panggil_tavily(pertanyaan: str, maks_hasil: int) -> list[dict]:
     muatan = {
         "query": pertanyaan,
-        "search_depth": "basic",
+        "search_depth": "advanced",
         "max_results": maks_hasil,
         "include_answer": False,
     }
+    # Tahun yang disebut pertanyaan membatasi pencarian ke tahun itu
+    # saja (misalnya "2026" berarti 1 Jan-31 Des 2026). "Tahun ini"
+    # berarti tahun berjalan. Tanpa tahun, pertanyaan terkini
+    # diarahkan ke topik berita setahun terakhir.
+    cocok_tahun = re.search(r"\b(20\d{2})\b", pertanyaan)
+    if cocok_tahun:
+        tahun = int(cocok_tahun.group(1))
+        muatan["topic"] = "news"
+        muatan["start_date"] = f"{tahun}-01-01"
+        muatan["end_date"] = f"{tahun}-12-31"
+    elif "tahun ini" in pertanyaan.lower():
+        tahun = date.today().year
+        muatan["topic"] = "news"
+        muatan["start_date"] = f"{tahun}-01-01"
+        muatan["end_date"] = f"{tahun}-12-31"
+    elif any(
+        penanda in pertanyaan.lower()
+        for penanda in ("terbaru", "terkini", "sepanjang")
+    ):
+        muatan["topic"] = "news"
+        muatan["time_range"] = "year"
     permintaan = urllib.request.Request(
         URL_TAVILY,
         data=json.dumps(muatan).encode("utf-8"),
@@ -121,9 +144,16 @@ def _susun_prompt(pertanyaan: str, sumber: list[dict]) -> str:
         f"[{i + 1}] {item['title']} ({item['url']})\n{item['content']}"
         for i, item in enumerate(sumber)
     )
+    hari_ini = date.today().isoformat()
     return (
+        f"Hari ini tanggal {hari_ini}. "
         "Jawab pertanyaan berikut berdasarkan hasil pencarian web di bawah ini. "
-        "Jawab ringkas dan terstruktur dalam bahasa Indonesia; pakai daftar "
+        "Utamakan data paling baru; abaikan sumber lama yang sudah tidak "
+        "relevan dengan pertanyaan, dan sebutkan tanggal informasinya "
+        "bila tersedia. "
+        "Jawab lengkap dan terstruktur dalam bahasa Indonesia, mencakup "
+        "semua aspek penting dari sumber (misalnya politik, ekonomi, "
+        "bencana, olahraga) bila tersedia; pakai daftar "
         "atau tabel kecil hanya bila memang membantu, jangan tabel raksasa. "
         "Sebutkan sumber yang kamu pakai dengan nomornya, misalnya [1]. "
         "Jika jawabannya tidak tersedia di sumber, katakan dengan jujur bahwa "

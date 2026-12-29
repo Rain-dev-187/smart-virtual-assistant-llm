@@ -78,7 +78,7 @@ def _urlopen_palsu(catatan: dict, muatan: dict):
 
 # Tes: pencarian sukses dengan LLM aktif (mock) mengembalikan jawaban
 # dan sumber; badan permintaan Tavily dan header-nya sesuai kontrak,
-# dan max_results klien yang berlebihan dipotong server ke 5.
+# dan max_results klien yang berlebihan dipotong server ke 8.
 def test_pencarian_sukses_dengan_llm_mock(monkeypatch):
     catatan = {}
     monkeypatch.setattr(
@@ -109,8 +109,8 @@ def test_pencarian_sukses_dengan_llm_mock(monkeypatch):
     badan = json.loads(permintaan.data.decode("utf-8"))
     assert badan == {
         "query": "apa itu contoh?",
-        "search_depth": "basic",
-        "max_results": 5,
+        "search_depth": "advanced",
+        "max_results": 8,
         "include_answer": False,
     }
     assert catatan["timeout"] == 15
