@@ -30,7 +30,9 @@ def test_root_ok():
 def test_health_ok():
     r = client.get("/api/health")
     assert r.status_code == 200
-    assert r.json() == {"status": "ok"}
+    isi = r.json()
+    assert isi["status"] == "ok"
+    assert isi["boot_id"]
 
 
 # Tes: tanpa kunci LLM, chat menjawab dalam mode stub.
