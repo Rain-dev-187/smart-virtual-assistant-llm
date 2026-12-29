@@ -859,13 +859,14 @@ export default function ChatScreen({ onOpenDrawer, onOpenMenu, onToggleChatSide,
         </div>
       </div>
 
-      {/* Tombol bersihkan chat: besar, dekat, respons cepat. */}
-      <div className="absolute right-3 top-3 z-20">
+      {/* Bar atas: tombol bersihkan di alur layout (bukan melayang),
+          jadi tidak pernah menimpa gelembung pesan saat chat digulir. */}
+      <div className="relative z-20 flex justify-end px-3 pt-3 pb-1">
         <button
           onClick={() => setKonfirmasiBersihkan(true)}
           aria-label="Bersihkan chat"
           title="Bersihkan chat"
-          className={`target-besar cepat-400 flex min-h-[48px] items-center gap-2 rounded-full bg-white/10 px-4 text-sm text-white/85 backdrop-blur transition hover:bg-white/20 active:scale-[0.98] ${berhasilBersihkan ? "denyut-sukses" : ""}`}
+          className={`target-besar cepat-400 flex min-h-[40px] items-center gap-2 whitespace-nowrap rounded-full border border-white/10 bg-[#141a10]/90 px-4 text-sm font-medium text-white/90 shadow-[0_8px_24px_rgba(10,15,11,0.45)] backdrop-blur transition hover:bg-[#1c211a] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d8e04a] focus-visible:ring-offset-2 focus-visible:ring-offset-[#0a0f0b] active:scale-[0.98] ${berhasilBersihkan ? "denyut-sukses" : ""}`}
         >
           <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="3 6 5 6 21 6" /><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" /></svg>
           Bersihkan
@@ -902,7 +903,7 @@ export default function ChatScreen({ onOpenDrawer, onOpenMenu, onToggleChatSide,
           wadahnya mengambil sisa tinggi (min-h-0 agar scroll bekerja),
           area scroll-nya mengisi penuh wadah itu. */}
       <div className="relative flex-1 min-h-0">
-      <div ref={areaChatRef} onScroll={tanganiScrollChat} className="gulir-memantul h-full overflow-y-auto no-scrollbar px-4 pt-[72px] pb-4 space-y-4" onClick={() => setMenu(null)}>
+      <div ref={areaChatRef} onScroll={tanganiScrollChat} className="gulir-memantul h-full overflow-y-auto no-scrollbar px-4 pt-14 pb-4 space-y-4" onClick={() => setMenu(null)}>
         {messages.map((m, idx) => {
           /* Chip pemisah hari: muncul hanya saat harinya ganti dari pesan
              sebelumnya — bukan jam di tiap pesan. */
