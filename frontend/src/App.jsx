@@ -5,6 +5,7 @@ import AvatarStudio from "./components/AvatarStudio";
 import { AvatarProvider } from "./lib/avatar";
 import { simpanBlobUrl } from "./lib/lampiran";
 import { salinFile, hapusFile } from "./lib/fileStore";
+import { backendHidup, hapusSesiLogin } from "./lib/sesiBackend";
 import ChatScreen from "./components/ChatScreen";
 import Drawer from "./components/Drawer";
 import { MenuSheet } from "./components/SettingsMenu";
@@ -233,6 +234,39 @@ function AppInner() {
   const [pendingKategori, setPendingKategori] = useState(null);
   const [searchOpen, setSearchOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
+
+  /* Sesi hanya hidup selama backend menyala. Selama pengguna masuk,
+     kesehatan backend diperiksa tiap 5 detik; dua kegagalan berurutan
+     berarti backend mati, jadi sesi dihapus dan tampilan kembali ke
+     landing page. Dua kegagalan dipakai agar gangguan sesaat atau
+     restart backend yang cepat tidak langsung mengeluarkan pengguna. */
+  useEffect(() => {
+    if (!authed) return undefined;
+    let gagalBerurutan = 0;
+    let dibatalkan = false;
+    // Satu putaran pemeriksaan kesehatan backend.
+    const periksa = async () => {
+      const hidup = await backendHidup();
+      if (dibatalkan) return;
+      if (hidup) {
+        gagalBerurutan = 0;
+        return;
+      }
+      gagalBerurutan += 1;
+      if (gagalBerurutan >= 2) {
+        hapusSesiLogin();
+        setSettingsOpen(false);
+        setTampilLogin(false);
+        setAuthed(false);
+      }
+    };
+    periksa();
+    const id = setInterval(periksa, 5000);
+    return () => {
+      dibatalkan = true;
+      clearInterval(id);
+    };
+  }, [authed]);
 
   const openSheet = (page) => setStack((s) => [...s, page]);
   const back = () => setStack((s) => s.slice(0, -1));
