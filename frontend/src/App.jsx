@@ -5,7 +5,12 @@ import AvatarStudio from "./components/AvatarStudio";
 import { AvatarProvider } from "./lib/avatar";
 import { simpanBlobUrl } from "./lib/lampiran";
 import { salinFile, hapusFile } from "./lib/fileStore";
-import { backendHidup, hapusSesiLogin } from "./lib/sesiBackend";
+import {
+  identitasBackend,
+  bootTercatat,
+  catatBoot,
+  hapusSesiLogin,
+} from "./lib/sesiBackend";
 import ChatScreen from "./components/ChatScreen";
 import Drawer from "./components/Drawer";
 import { MenuSheet } from "./components/SettingsMenu";
@@ -235,33 +240,31 @@ function AppInner() {
   const [searchOpen, setSearchOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
 
-  /* Sesi hanya hidup selama backend menyala. Selama pengguna masuk,
-     kesehatan backend diperiksa tiap 5 detik; dua kegagalan berurutan
-     berarti backend mati, jadi sesi dihapus dan tampilan kembali ke
-     landing page. Dua kegagalan dipakai agar gangguan sesaat atau
-     restart backend yang cepat tidak langsung mengeluarkan pengguna. */
+  /* Sesi hanya hidup selama proses backend yang sama menyala.
+     Selama pengguna masuk, identitas proses backend diperiksa tiap
+     3 detik. Backend yang dimatikan lalu dinyalakan lagi punya
+     identitas baru, jadi sesi langsung dihapus dan tampilan kembali
+     ke landing page, secepat apa pun backend menyala lagi. Backend
+     yang tidak menjawab sama sekali juga menghapus sesi. */
   useEffect(() => {
     if (!authed) return undefined;
-    let gagalBerurutan = 0;
     let dibatalkan = false;
-    // Satu putaran pemeriksaan kesehatan backend.
+    // Satu putaran pemeriksaan identitas proses backend.
     const periksa = async () => {
-      const hidup = await backendHidup();
+      const bootId = await identitasBackend();
       if (dibatalkan) return;
-      if (hidup) {
-        gagalBerurutan = 0;
-        return;
-      }
-      gagalBerurutan += 1;
-      if (gagalBerurutan >= 2) {
+      const tercatat = bootTercatat();
+      if (!bootId || (tercatat && tercatat !== bootId)) {
         hapusSesiLogin();
         setSettingsOpen(false);
         setTampilLogin(false);
         setAuthed(false);
+        return;
       }
+      if (!tercatat) catatBoot(bootId);
     };
     periksa();
-    const id = setInterval(periksa, 5000);
+    const id = setInterval(periksa, 3000);
     return () => {
       dibatalkan = true;
       clearInterval(id);
