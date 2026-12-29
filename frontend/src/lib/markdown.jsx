@@ -155,14 +155,17 @@ export function renderMarkdown(teks) {
       continue;
     }
     // Daftar bernomor (1. 2. ...) yang berurutan digabung satu <ol>.
+    // Nomor awal dipertahankan, karena butir yang dipisah paragraf
+    // membentuk <ol> sendiri dan tanpa ini semuanya mulai dari 1.
     if (/^\s*\d+[.)]\s+/.test(b)) {
+      const nomorAwal = parseInt(b.match(/^\s*(\d+)[.)]\s+/)[1], 10);
       const butir = [];
       while (i < baris.length && /^\s*\d+[.)]\s+/.test(baris[i])) {
         butir.push(baris[i].replace(/^\s*\d+[.)]\s+/, ""));
         i += 1;
       }
       blok.push(
-        <ol key={kunci} className="list-decimal pl-6 my-1.5 space-y-1">
+        <ol key={kunci} start={nomorAwal} className="list-decimal pl-6 my-1.5 space-y-1">
           {butir.map((isi, j) => (
             <li key={j}>{renderSebaris(isi, `${kunci}-${j}`)}</li>
           ))}
