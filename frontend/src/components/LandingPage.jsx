@@ -258,6 +258,12 @@ export default function LandingPage({ onMasuk }) {
           <p className="mt-6 inline-block rounded-full bg-black/50 px-4 py-1.5 text-sm leading-relaxed text-[#e5e5e5] backdrop-blur-sm">
             Tanpa kata sandi, cukup kode OTP
           </p>
+          <a
+            href="/diagram"
+            className="mt-4 text-sm font-medium text-[#d8e04a] underline-offset-4 transition hover:underline"
+          >
+            Lihat diagram sistem VITY →
+          </a>
 
           {/* Panel dashboard pratinjau */}
           <PanelDashboard />
@@ -308,7 +314,13 @@ export default function LandingPage({ onMasuk }) {
         </main>
 
         <footer className="pb-2 text-center text-[12px] text-[#e7dfcf]/35">
-          VITY &mdash; Cepet Lancar Dan Plong
+          <a
+            href="/diagram"
+            className="mb-3 inline-block rounded-full border border-[#f7f2e7]/15 bg-[#f7f2e7]/[0.06] px-5 py-2 text-[13px] font-medium text-[#f4efe2]/85 backdrop-blur transition hover:bg-[#f7f2e7]/10"
+          >
+            Lihat diagram sistem →
+          </a>
+          <div>VITY &mdash; Cepet Lancar Dan Plong</div>
         </footer>
       </div>
     </div>
