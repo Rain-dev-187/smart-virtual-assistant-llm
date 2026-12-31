@@ -72,7 +72,7 @@ def test_status_rag():
     assert r.status_code == 200
     isi = r.json()
     assert isi["jumlah_dokumen"] == 2
-    assert isi["mode_pencarian"] == "tfidf (lokal offline)"
+    assert isi["mode_pencarian"].startswith("tfidf (lokal offline")
 
 
 # Tes: tanpa LLM, query mengembalikan potongan konteks dan sumbernya.
@@ -419,3 +419,26 @@ def test_dokumen_terakhir_selamat_restart(monkeypatch):
     assert hasil["sumber"]
     assert all(s["sumber"] == "catatan-baru.txt" for s in hasil["sumber"])
     assert "rapat RT" in hasil["jawaban"]
+
+
+# Tes: jalur Rust dan jalur Python memberi hasil yang sama persis
+# (potongan, urutan, dan skor), dan tanpa modul Rust pencarian tetap
+# jalan memakai fallback Python. Bila modul Rust belum terpasang di
+# mesin ini, kedua jalur memang Python dan tes tetap berlaku.
+def test_rust_dan_python_hasilnya_sama(monkeypatch):
+    teks = "Kopi Keranjang karyawan barista kasir. " * 80
+    potongan_rust = potong_teks(teks, "kopi.txt")
+    indeks_rust = IndeksTFIDF(potongan_rust)
+    hasil_rust = indeks_rust.cari("gap karyawan kopi keranjang", top_k=3)
+
+    monkeypatch.setattr(rag_service, "_rust", None)
+    potongan_python = potong_teks(teks, "kopi.txt")
+    indeks_python = IndeksTFIDF(potongan_python)
+    hasil_python = indeks_python.cari("gap karyawan kopi keranjang", top_k=3)
+
+    assert [p.teks for p in potongan_rust] == [p.teks for p in potongan_python]
+    assert [p.teks for p, _ in hasil_rust] == [p.teks for p, _ in hasil_python]
+    for (_, skor_rust), (_, skor_python) in zip(hasil_rust, hasil_python):
+        assert skor_rust == pytest.approx(skor_python)
+    # Fallback Python tetap menemukan dokumen yang benar.
+    assert hasil_python and hasil_python[0][1] > 0

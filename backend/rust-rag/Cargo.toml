@@ -1,0 +1,19 @@
+# Crate Rust untuk pencarian dokumen RAG VITY (TF-IDF + chunking),
+# dipanggil dari Python lewat PyO3. Backend tetap Python; modul ini
+# hanya mempercepat bagian yang berat hitungannya.
+[package]
+name = "vity-rag-rust"
+version = "0.1.0"
+edition = "2021"
+
+[lib]
+name = "vity_rag_rust"
+crate-type = ["cdylib"]
+
+[dependencies]
+pyo3 = { version = "0.23", features = ["extension-module"] }
+
+# Profil rilis dioptimalkan penuh agar pencarian secepat mungkin.
+[profile.release]
+opt-level = 3
+lto = true

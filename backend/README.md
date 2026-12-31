@@ -24,6 +24,10 @@ copy ..\.env.example ..\.env   :: lalu isi SECRET_KEY (LLM_API_KEY opsional)
 uvicorn app.main:app --reload --port 8000
 ```
 
+Pencarian dokumen RAG (TF-IDF + chunking) bisa dipercepat modul Rust
+opsional di `rust-rag/` (PyO3); tanpa modul itu backend memakai
+versi Python. Cara pasangnya ada di `rust-rag/README.md`.
+
 Test:
 
 ```bat

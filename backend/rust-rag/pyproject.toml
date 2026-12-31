@@ -1,0 +1,14 @@
+# Konfigurasi maturin: membangun crate Rust ini menjadi modul
+# Python bernama vity_rag_rust yang bisa diimpor backend VITY.
+[build-system]
+requires = ["maturin>=1.0,<2.0"]
+build-backend = "maturin"
+
+[project]
+name = "vity-rag-rust"
+version = "0.1.0"
+description = "Pencarian TF-IDF dan chunking RAG VITY dalam Rust (PyO3)"
+requires-python = ">=3.9"
+
+[tool.maturin]
+module-name = "vity_rag_rust"

@@ -10,8 +10,11 @@ Adaptasi dari prototipe rag/Rag_Pipeline.py ke dalam backend:
   kecil di folder dokumen, supaya pertanyaan "isi nya apa saja"
   tetap merujuk dokumen itu sesudah backend restart.
 - Teks dipotong (chunking) 600 karakter dengan overlap 100.
-- Pencarian bawaan TF-IDF lokal murni Python (tanpa kunci API, tanpa
-  numpy), sehingga backend tetap ringan di laptop tanpa Docker.
+- Pencarian bawaan TF-IDF lokal (tanpa kunci API, tanpa numpy),
+  sehingga backend tetap ringan di laptop tanpa Docker. Bila modul
+  Rust vity_rag_rust terpasang (backend/rust-rag, PyO3), chunking
+  dan pencarian TF-IDF dijalankan Rust dengan rumus yang sama
+  persis; bila tidak ada, otomatis kembali ke versi Python murni.
 - Bila GEMINI_API_KEY terisi, pencarian hybrid: TF-IDF lokal dan
   embedding Gemini (semantik) jalan bersamaan, hasilnya digabung
   dengan Reciprocal Rank Fusion (RRF). Bila API gagal, otomatis
@@ -42,6 +45,14 @@ from pathlib import Path
 
 from app.core.config import settings
 from app.services import llm
+
+# Modul Rust (PyO3) untuk chunking + pencarian TF-IDF, dibangun dari
+# backend/rust-rag. Impornya opsional: tanpa modul ini backend tetap
+# jalan penuh memakai versi Python di bawah, hanya lebih lambat.
+try:
+    import vity_rag_rust as _rust
+except ImportError:
+    _rust = None
 
 UKURAN_CHUNK = 600
 OVERLAP_CHUNK = 100
@@ -225,6 +236,12 @@ def potong_teks(
 ) -> list[Potongan]:
     if ukuran <= overlap:
         raise ValueError("ukuran chunk harus lebih besar dari overlap.")
+    if _rust is not None:
+        # Jalur Rust: aturan potongnya sama persis, hanya lebih cepat.
+        return [
+            Potongan(sumber=sumber, teks=segmen)
+            for segmen in _rust.potong_teks(teks, ukuran, overlap)
+        ]
     bersih = re.sub(r"\s+", " ", teks).strip()
     if not bersih:
         return []
@@ -261,8 +278,17 @@ class IndeksTFIDF:
     """Indeks pencarian lokal berbasis TF-IDF dan cosine similarity."""
 
     # Membangun kosakata, nilai IDF, dan vektor tiap potongan dokumen.
+    # Bila modul Rust ada, indeksnya dibangun dan disimpan di Rust;
+    # atribut idf/vektor Python dikosongkan karena tidak dipakai.
     def __init__(self, potongan: list[Potongan]) -> None:
         self.potongan = potongan
+        self._indeks_rust = (
+            _rust.IndeksRust([p.teks for p in potongan]) if _rust is not None else None
+        )
+        if self._indeks_rust is not None:
+            self.idf = {}
+            self.vektor = []
+            return
         token_per_potongan = [tokenisasi(p.teks) for p in potongan]
         frekuensi_dokumen: Counter[str] = Counter()
         for token in token_per_potongan:
@@ -277,6 +303,13 @@ class IndeksTFIDF:
     # Mencari top_k potongan paling relevan; hanya skor di atas 0 yang
     # dikembalikan agar pertanyaan di luar dokumen tidak dipaksakan.
     def cari(self, pertanyaan: str, top_k: int = 3) -> list[tuple[Potongan, float]]:
+        if self._indeks_rust is not None:
+            # Rust mengembalikan nomor potongan + skor; potongannya
+            # sendiri tetap objek Python yang sama seperti jalur biasa.
+            return [
+                (self.potongan[nomor], skor)
+                for nomor, skor in self._indeks_rust.cari(pertanyaan, top_k)
+            ]
         vektor_tanya = _vektor_tfidf(tokenisasi(pertanyaan), self.idf)
         if not vektor_tanya:
             return []
@@ -479,7 +512,8 @@ class LayananRAG:
                 return IndeksHybrid(potongan, api_key), "hybrid (tfidf + gemini-embedding-001)"
             except (urllib.error.URLError, KeyError, ValueError):
                 pass
-        return IndeksTFIDF(potongan), "tfidf (lokal offline)"
+        mesin = "rust" if _rust is not None else "python"
+        return IndeksTFIDF(potongan), f"tfidf (lokal offline, {mesin})"
 
     # Ringkasan keadaan indeks untuk endpoint status dan laporan unggah.
     def status(self) -> dict:
