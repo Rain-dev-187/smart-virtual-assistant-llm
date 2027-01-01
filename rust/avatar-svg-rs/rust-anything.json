@@ -1,0 +1,56 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "../..",
+  "unit": "backend/app/services/avatar_svg.py",
+  "language": "python",
+  "kind": "pyo3",
+  "crate_name": "avatar-svg-rs",
+  "exports": [
+    {
+      "name": "render_avatar_svg",
+      "file": "backend/app/services/avatar_svg.py",
+      "line": 60,
+      "params": [
+        {
+          "name": "body",
+          "ts_type": "string",
+          "optional": true,
+          "rest": false,
+          "default": "\"#ff9046\"",
+          "positional_only": false
+        },
+        {
+          "name": "hat",
+          "ts_type": "string",
+          "optional": true,
+          "rest": false,
+          "default": "\"toga\"",
+          "positional_only": false
+        },
+        {
+          "name": "accessory",
+          "ts_type": "string",
+          "optional": true,
+          "rest": false,
+          "default": "\"none\"",
+          "positional_only": false
+        },
+        {
+          "name": "state",
+          "ts_type": "string",
+          "optional": true,
+          "rest": false,
+          "default": "\"idle\"",
+          "positional_only": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    }
+  ],
+  "classes": [],
+  "js_only": []
+}

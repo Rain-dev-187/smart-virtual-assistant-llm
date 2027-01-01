@@ -1,0 +1,90 @@
+{
+  "schema": "rust-anything/report@2",
+  "at": "2027-01-01T14:43:38Z",
+  "port": "253319012db814cd",
+  "crate_name": "avatar-svg-rs",
+  "unit": "backend/app/services/avatar_svg.py",
+  "language": "Python",
+  "language_id": "python",
+  "functions": [
+    "render_avatar_svg"
+  ],
+  "cases": 402,
+  "matched": 402,
+  "accepted": 0,
+  "comparison": "comparison: exact",
+  "speedup": 0.5098769602853495,
+  "bench": [
+    {
+      "fn": "render_avatar_svg",
+      "cases": 402,
+      "original_ns": 939.199098845327,
+      "rust_ns": 1842.0112536948327,
+      "speedup": 0.5098769602853495
+    }
+  ],
+  "fallback_cases": 0,
+  "enabled": false,
+  "end_state": null,
+  "checked": {
+    "gate": "current",
+    "at": "2027-01-01T14:43:28Z",
+    "verdict": "Matches the original on everything tried. This is a test result, not a proof. Other inputs may differ. Gate of 2027-01-01.",
+    "claims": [
+      {
+        "id": "behavior",
+        "against": "original",
+        "outcome": "passed",
+        "level": "tested",
+        "scope": "all exports",
+        "inputs": {
+          "count": 402,
+          "source": "recorded",
+          "seed": null
+        },
+        "reason": null,
+        "rests_on": []
+      },
+      {
+        "id": "canary",
+        "against": "original",
+        "outcome": "passed",
+        "level": "tested",
+        "scope": "the replay with 8 changed answers",
+        "inputs": {
+          "count": 8,
+          "source": "recorded, answer changed",
+          "seed": null
+        },
+        "reason": null,
+        "rests_on": []
+      },
+      {
+        "id": "held-out",
+        "against": "original",
+        "outcome": "passed",
+        "level": "tested",
+        "scope": "all exports",
+        "inputs": {
+          "count": 150,
+          "source": "fresh+boundary+perturbed",
+          "seed": 446510242
+        },
+        "reason": null,
+        "rests_on": []
+      }
+    ],
+    "rests_on": [],
+    "not_known": []
+  },
+  "data": {
+    "cases": 402,
+    "generated": 402,
+    "supplied": 0,
+    "unknown_source": 0,
+    "accepted_differences": 0
+  },
+  "machine": "AMD EPYC 9D25 126-Core Processor, 4 cores, Linux",
+  "markdown": "/home/hatch/workspace/projects/vity-rust-anything-2027-01-01/rust/avatar-svg-rs/report/REPORT.md",
+  "svg": "/home/hatch/workspace/projects/vity-rust-anything-2027-01-01/rust/avatar-svg-rs/report/card.svg"
+}
