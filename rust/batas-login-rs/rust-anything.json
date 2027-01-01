@@ -1,0 +1,75 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "/home/hatch/workspace/projects/vity-rust-anything-2027-01-01/backend",
+  "unit": "app/services/batas_login.py",
+  "language": "python",
+  "kind": "pyo3",
+  "crate_name": "batas-login-rs",
+  "exports": [
+    {
+      "name": "sisa_kunci_otp",
+      "file": "app/services/batas_login.py",
+      "line": 36,
+      "params": [
+        {
+          "name": "kunci",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false,
+          "positional_only": false
+        }
+      ],
+      "returns": "int",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "sisa_kunci_minta_kode",
+      "file": "app/services/batas_login.py",
+      "line": 53,
+      "params": [
+        {
+          "name": "kunci",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false,
+          "positional_only": false
+        }
+      ],
+      "returns": "int",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    }
+  ],
+  "classes": [],
+  "js_only": [
+    {
+      "name": "catat_otp_salah",
+      "file": "app/services/batas_login.py",
+      "line": 43,
+      "reason": "returns nothing: the recording only compares return values, so a port that does nothing would pass"
+    },
+    {
+      "name": "reset_otp_salah",
+      "file": "app/services/batas_login.py",
+      "line": 48,
+      "reason": "returns nothing: the recording only compares return values, so a port that does nothing would pass"
+    },
+    {
+      "name": "catat_minta_kode",
+      "file": "app/services/batas_login.py",
+      "line": 60,
+      "reason": "returns nothing: the recording only compares return values, so a port that does nothing would pass"
+    },
+    {
+      "name": "reset_semua",
+      "file": "app/services/batas_login.py",
+      "line": 65,
+      "reason": "returns nothing: the recording only compares return values, so a port that does nothing would pass"
+    }
+  ]
+}

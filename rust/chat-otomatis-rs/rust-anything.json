@@ -1,0 +1,54 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "/home/hatch/workspace/projects/vity-rust-anything-2027-01-01/backend",
+  "unit": "app/services/chat_otomatis.py",
+  "language": "python",
+  "kind": "pyo3",
+  "crate_name": "chat-otomatis-rs",
+  "exports": [
+    {
+      "name": "tentukan_rute",
+      "file": "app/services/chat_otomatis.py",
+      "line": 149,
+      "params": [
+        {
+          "name": "pertanyaan",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false,
+          "positional_only": false
+        },
+        {
+          "name": "nama_dokumen",
+          "ts_type": "string[] | undefined",
+          "optional": true,
+          "rest": false,
+          "default": "None",
+          "positional_only": false
+        },
+        {
+          "name": "dokumen_terakhir",
+          "ts_type": "string | undefined",
+          "optional": true,
+          "rest": false,
+          "default": "None",
+          "positional_only": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    }
+  ],
+  "classes": [],
+  "js_only": [
+    {
+      "name": "jawab_chat_otomatis",
+      "file": "app/services/chat_otomatis.py",
+      "line": 227,
+      "reason": "memanggil Tavily/LLM/RAG jaringan, bukan fungsi murni"
+    }
+  ]
+}

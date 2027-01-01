@@ -1,0 +1,112 @@
+{
+  "schema": "rust-anything/report@2",
+  "at": "2027-01-01T14:55:53Z",
+  "port": "1cc83a65f0938c08",
+  "crate_name": "chat-otomatis-rs",
+  "unit": "app/services/chat_otomatis.py",
+  "language": "Python",
+  "language_id": "python",
+  "functions": [
+    "tentukan_rute"
+  ],
+  "cases": 536,
+  "matched": 536,
+  "accepted": 0,
+  "comparison": "comparison: exact",
+  "speedup": 4.13137225296092,
+  "bench": [
+    {
+      "fn": "tentukan_rute",
+      "cases": 536,
+      "original_ns": 23094.419556628454,
+      "rust_ns": 5590.011778792598,
+      "speedup": 4.13137225296092
+    }
+  ],
+  "fallback_cases": 0,
+  "enabled": false,
+  "end_state": null,
+  "kept": [
+    {
+      "name": "jawab_chat_otomatis",
+      "file": "app/services/chat_otomatis.py",
+      "line": 227,
+      "reason": "memanggil Tavily/LLM/RAG jaringan, bukan fungsi murni"
+    }
+  ],
+  "checked": {
+    "gate": "current",
+    "at": "2027-01-01T14:55:41Z",
+    "verdict": "Matches the original on everything tried. This is a test result, not a proof. Other inputs may differ. Gate of 2027-01-01.",
+    "claims": [
+      {
+        "id": "behavior",
+        "against": "original",
+        "outcome": "passed",
+        "level": "tested",
+        "scope": "all exports",
+        "inputs": {
+          "count": 536,
+          "source": "recorded",
+          "seed": null
+        },
+        "reason": null,
+        "rests_on": [
+          "functions-kept-in-the-original:1"
+        ]
+      },
+      {
+        "id": "canary",
+        "against": "original",
+        "outcome": "passed",
+        "level": "tested",
+        "scope": "the replay with 8 changed answers",
+        "inputs": {
+          "count": 8,
+          "source": "recorded, answer changed",
+          "seed": null
+        },
+        "reason": null,
+        "rests_on": [
+          "functions-kept-in-the-original:1"
+        ]
+      },
+      {
+        "id": "held-out",
+        "against": "original",
+        "outcome": "passed",
+        "level": "tested",
+        "scope": "all exports",
+        "inputs": {
+          "count": 148,
+          "source": "fresh+boundary+perturbed",
+          "seed": 408446301
+        },
+        "reason": null,
+        "rests_on": [
+          "functions-kept-in-the-original:1"
+        ]
+      }
+    ],
+    "rests_on": [
+      "1 function kept in the original"
+    ],
+    "not_known": [
+      {
+        "what": "83 condition outcomes (such as app/services/chat_otomatis.py:172:32 `edukasi` was never true)",
+        "why": "no recorded call reached them",
+        "then": "add an input that gets there with `record --inputs FILE`, or decide that it is not worth a case"
+      }
+    ]
+  },
+  "data": {
+    "cases": 536,
+    "generated": 380,
+    "supplied": 156,
+    "unknown_source": 0,
+    "accepted_differences": 0
+  },
+  "machine": "AMD EPYC 9D25 126-Core Processor, 4 cores, Linux",
+  "markdown": "/home/hatch/workspace/projects/vity-rust-anything-2027-01-01/rust/chat-otomatis-rs/report/REPORT.md",
+  "svg": "/home/hatch/workspace/projects/vity-rust-anything-2027-01-01/rust/chat-otomatis-rs/report/card.svg"
+}

@@ -1,0 +1,13 @@
+hasil 10600889
+# Is Rust worth it? Keep the original
+
+This project's own code is 6% of the run. Even if all of it took no time at all, the whole run would get at most 1.20x faster, below the 1.30x target.
+
+- Class: unsuitable
+- Run: 2158 ms
+- Time in this project's own lines: 6% of the run, not counting the library and built-in calls they make
+- Ceiling if those lines took no time: 1.06x
+- Best single function: tokenisasi (app/services/rag.py:116), 17% of the run including the calls it makes, ceiling 1.20x
+
+Next: Look at the runtime, libraries and I/O instead: they hold the rest of the run.
+

@@ -37,3 +37,10 @@ Menjalankan ulang: pasang rust-anything, lalu di folder ini
 `rust-anything diff rust/avatar-svg-rs`,
 `rust-anything gate rust/avatar-svg-rs`.
 Berkas cases.jsonl (rekaman) tidak ikut di-push; buat ulang dengan record.
+
+## Lanjutan 1 Januari 2027 malam: laporan penuh
+
+Analyze backend+frontend, worth-it, profile, obligations, dan dua
+unit tambahan (`tentukan_rute` lolos gate 536/536, 4x lebih cepat;
+`batas_login` tidak aman diport sebagian) ada di
+`rust/laporan-penuh/LAPORAN-RUST-ANYTHING-VITY.md`.

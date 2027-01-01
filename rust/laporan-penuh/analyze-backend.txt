@@ -1,0 +1,88 @@
+# Rust migration plan: backend (Python)
+
+1 package, 54 source files (3044 lines), 12 test files, 0 UI files, grouped into 8 units.
+
+| Ready | Caution | Blocked | Keep in source language |
+| ---: | ---: | ---: | ---: |
+| 1 | 4 | 3 | 0 |
+
+## Start here
+
+All candidate units are deferred. Resolve parse errors, export name collisions or blocked runtime boundaries before choosing a first port.
+
+## Why these picks, and what is left to decide
+
+- `app/db/`: Defer this unit until the checks below are resolved. Runtime wave 1. Check `app/core/`, `app/models/` first.
+  - `Message` is defined twice. Rename one export. If they are in separate files, you can bridge a file alone.
+  - Runtime dependency `app/core/`. Verify the external package boundary before choosing a Rust replacement.
+  - Check for shared state on this path. Compare repeated calls and a fresh run.
+  - Check for time or randomness on this path. Pin those inputs before recording.
+  - 29 of 33 exports cannot cross the bridge as declared: `bridge` keeps them in the original and says why.
+  - Look at `app/db/chat_store.py:28`, `app/db/memory.py:18`, `app/db/memory.py:33`, `app/db/chat_store.py:52`, `app/db/memory.py:32`.
+- `app/services/`: Defer this unit until the checks below are resolved. Runtime wave 1. Check `app/core/` first.
+  - `build_auth_url` is defined twice. Rename one export. If they are in separate files, you can bridge a file alone.
+  - Check for shared state on this path. Compare repeated calls and a fresh run.
+  - Check for time or randomness on this path. Pin those inputs before recording.
+  - No Rust crate is known for `google`, `google-auth-oauthlib`, `googleapiclient`, `openai`, `pymupdf`, `pypdf`, `rapidocr-onnxruntime`, `vity-rag-rust`: find one, or port them first.
+  - 13 of 55 exports cannot cross the bridge as declared: `bridge` keeps them in the original and says why.
+  - Look at `app/services/calendar_google.py:43`, `app/services/drive_google.py:30`, `app/services/rag.py:123`, `app/services/auth.py:42`, `app/services/chat_otomatis.py:240`.
+
+## Order by package
+
+The full import wave includes type-only dependencies. Use the runtime plan under Start here for port order.
+
+### 1. backend (`.`, portable, 12 test files)
+
+| Full import wave | Unit | Status | Lines | Readiness | Bridge | Main risks |
+| ---: | --- | --- | ---: | ---: | --- | --- |
+| 0 | `app/core/` | caution | 23 | 97 | PyO3 | Class inheritance (1) |
+| 0 | `app/models/` | caution | 144 | 93 | PyO3 | Class inheritance (9); Clock and random numbers (5) |
+| 0 | `app/schemas/` | caution | 211 | 79 | PyO3 | String offsets and slicing (1); Class inheritance (34) |
+| 1 | `app/db/` | ready | 404 | 74 | PyO3 | String offsets and slicing (2); State outside the arguments (globals, environment) (4) |
+| 1 | `app/services/` | caution | 1432 | 0 | PyO3 | String offsets and slicing (12); Regexes built at runtime (9) |
+| 2 | `app/api/` | blocked | 36 | 87 | PyO3 | Exceptions (4); Number semantics (2) |
+| 3 | `app/api/routes/` | blocked | 753 | 48 | PyO3 | String offsets and slicing (3); Async and promises (6) |
+| 4 | `app/` | blocked | 41 | 97 | PyO3 | - |
+
+## PyPI dependencies
+
+| Package | Units | Rust | Fit | Note |
+| --- | ---: | --- | --- | --- |
+| `fastapi` | 3 | - | none | Web framework: keep the app in Python. |
+| `google` | 2 | ? | unknown |  |
+| `googleapiclient` | 2 | ? | unknown |  |
+| `google-auth-oauthlib` | 1 | ? | unknown |  |
+| `openai` | 1 | ? | unknown |  |
+| `pydantic-settings` | 1 | ? | unknown |  |
+| `pymupdf` | 1 | ? | unknown |  |
+| `pypdf` | 1 | ? | unknown |  |
+| `rapidocr-onnxruntime` | 1 | ? | unknown |  |
+| `vity-rag-rust` | 1 | ? | unknown |  |
+| `sqlalchemy` | 3 | sqlx | partial | ORM layers port by hand. |
+| `pydantic` | 2 | serde, garde | partial | Validation errors will differ. |
+| `numpy` | 1 | ndarray | partial | Broadcasting and dtype rules differ; check numerics. |
+| `passlib` | 1 | argon2, bcrypt | good |  |
+| `python-jose` | 1 | jsonwebtoken | good |  |
+
+Fit is a judgement; no row here was tested. An input in a note shows one known difference, not every one.
+
+## Blocked
+
+- `app/`: `fastapi` has no Rust equivalent.
+- `app/api/`: `fastapi` has no Rust equivalent.
+- `app/api/routes/`: `fastapi` has no Rust equivalent.
+
+## Risk guide
+
+- **String offsets and slicing** (High): Rust slices strings at UTF-8 byte offsets that fall on character boundaries. Convert offsets from the source's indexing units as needed and test with non-ASCII text.
+- **Regex features the `regex` crate lacks** (High): Lookaround, backreferences and the `y` flag are not in the `regex` crate. Use `fancy-regex` for those patterns, or rewrite them, and test them on non-ASCII text: `\w`, `\b` and case-insensitive matching differ between engines even where a pattern compiles. JS `/i` without `u` never matches a non-ASCII letter to an ASCII one, Rust `(?i)` does (`ſ` matches `s`, the Kelvin sign `K` matches `k`): write `(?i-u)` or compare with `eq_ignore_ascii_case`.
+- **Regexes built at runtime** (High): Patterns come from data or config, in the original language's regex syntax. Rust regex syntax differs, so user-visible behavior can change. Pin it with tests on real patterns.
+- **Dynamic typing** (Medium): Values whose shape is checked at runtime need an explicit Rust enum or `serde_json::Value`.
+- **Exceptions** (Low): Represent source exceptions with `Result`. Preserve the original exception type and message when errors cross the bridge.
+- **Async and promises** (Medium): Promises become futures. Bridge with napi-rs `async fn` or `wasm-bindgen-futures`, or keep the async shell in JS and port the sync core.
+- **Generators** (Medium): Lazy generators become iterators, or return a collected Vec across the bridge.
+- **Class inheritance** (Medium): Class hierarchies become traits plus composition; `instanceof` checks become enums.
+- **Number semantics** (Low): Python ints have no width: `&`, `|`, `^` and `>>` work on any size and read a negative number as two's complement with endless sign bits (`(1 << 70) | 1` is exact). A Rust integer has a fixed width: pick `i64`, `i128` or a bignum crate deliberately, and test negative values and values past 64 bits.
+- **Hash iteration order** (High): Set and map iteration order comes from the source language's hash function. A port cannot reproduce it: sort before output, or make the order part of the contract.
+- **Clock and random numbers** (Low): Results that depend on the time or on random numbers differ on every run, so a plain recording cannot pin them down. Record with `record --pin-clock` (TS/JS with the napi bridge, Python): `Date.now()`, `new Date()` and `Math.random` (`time.time`, `datetime.now`, `random` and `uuid.uuid4`) then return fixed values during record, diff and gate, and the port reads the same ones from `src/port/pinned.rs` (`now_ms()`, `random()`, `uuid4(real)`, a documented mulberry32). Or pass the time and the seed in as parameters.
+- **State outside the arguments (globals, environment)** (Medium): A function that reads or changes a module, package or global variable, or reads the environment, does not depend on its arguments alone: a port owns a second copy of the variable (other code of the source module no longer sees its changes) and a recording holds this machine's value. `bridge` keeps such an export in the source language; port it together with the state, or pass the state in as a parameter.

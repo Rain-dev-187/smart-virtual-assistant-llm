@@ -1,0 +1,60 @@
+# Port map: vity-rust-anything-2027-01-01
+
+1 of 9 units have a Rust port; no original changed since it was recorded.
+
+| Stage | Done | Progress |
+| --- | ---: | --- |
+| Ported | 1 of 9 units | `██░░░░░░░░░░░░░░░░░░` 11% |
+| Recorded | 1 of 1 port | `████████████████████` 100% |
+| Matching the original | 1 of 1 port | `████████████████████` 100% |
+| Gate passed | 1 of 1 port | `████████████████████` 100% |
+| Switched on | 0 of 1 port | `░░░░░░░░░░░░░░░░░░░░` 0% |
+
+**Next:** `backend/app/services/avatar_svg.py` (gate passed): switch it on with `rust-anything enable rust/avatar-svg-rs`.
+
+## Ports
+
+| Unit | Crate | Status | Cases | Last diff | Last gate | Next step |
+| --- | --- | --- | ---: | ---: | --- | --- |
+| [`backend/app/services/avatar_svg.py`](backend/app/services/avatar_svg.py) | [`rust/avatar-svg-rs`](rust/avatar-svg-rs) | gate passed | 402 | 402/402 | passed | switch it on with `rust-anything enable rust/avatar-svg-rs` |
+
+## Not ported yet
+
+In the order `analyze` suggests.
+
+| Unit | Status | Lines | Exports | Readiness |
+| --- | --- | ---: | ---: | ---: |
+| [`rust/laporan-penuh/`](rust/laporan-penuh/) | ready | 31 | 1 | 97 |
+| [`backend/app/models/`](backend/app/models/) | caution | 144 | 9 | 93 |
+| [`backend/app/`](backend/app/) | blocked | 41 | 1 | 97 |
+| [`backend/app/core/`](backend/app/core/) | caution | 23 | 1 | 97 |
+| [`backend/app/db/`](backend/app/db/) | ready | 404 | 33 | 74 |
+| [`backend/app/schemas/`](backend/app/schemas/) | caution | 211 | 34 | 79 |
+| [`backend/app/api/`](backend/app/api/) | blocked | 36 | 2 | 87 |
+| [`backend/app/api/routes/`](backend/app/api/routes/) | blocked | 753 | 38 | 48 |
+
+3 of these units have no port on purpose (3 blocked, 0 kept in the original), so 5 units are left to port:
+
+- `backend/app/`: blocked, `fastapi` has no Rust equivalent
+- `backend/app/api/`: blocked, `fastapi` has no Rust equivalent
+- `backend/app/api/routes/`: blocked, `fastapi` has no Rust equivalent
+
+## Port details
+
+### `backend/app/services/avatar_svg.py` in `rust/avatar-svg-rs`
+
+- **Status:** gate passed
+- **Next step:** switch it on with `rust-anything enable rust/avatar-svg-rs`
+- **Source:** [`backend/app/services/avatar_svg.py`](backend/app/services/avatar_svg.py)
+- **Crate:** [`rust/avatar-svg-rs`](rust/avatar-svg-rs), Python (`pyo3`): [`src/port.rs`](rust/avatar-svg-rs/src/port.rs), [`cases.jsonl`](rust/avatar-svg-rs/cases.jsonl), [`rust-anything.json`](rust/avatar-svg-rs/rust-anything.json), [`report/REPORT.md`](rust/avatar-svg-rs/report/REPORT.md)
+- **Recording:** 402 cases, 1.1 MB
+- **Original:** unchanged
+- **Last diff:** 402/402 cases match, 2027-01-01
+- **Last gate:** passed, 402/402 cases match, 2027-01-01
+- **Speed:** 2.0x slower (`report`, 2027-01-01)
+- **In Rust:** `render_avatar_svg`
+- **Kept in the original:** -
+- **Switched on:** no
+- **Last change:** none
+
+Write `rust/PORT_MAP.md` with `rust-anything map --write`: when the original changes upstream, the next map marks every port whose recording it outdated.

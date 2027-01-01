@@ -1,0 +1,46 @@
+Obligations of the original (Python, shape server)
+
+export      complete          458
+            detectors: tree-sitter-exports
+command     unknown             0  8 sites could not be enumerated (first at app/api/routes/avatar.py:13)
+            detectors: tree-sitter-surface
+flag        unknown             0  8 sites could not be enumerated (first at app/api/routes/avatar.py:13)
+            detectors: tree-sitter-surface
+route       partial            35  28 sites could not be enumerated (first at app/api/routes/auth.py:27)
+            detectors: tree-sitter-surface, fastapi
+env         partial            19  8 sites could not be enumerated (first at app/api/routes/avatar.py:13)
+            detectors: tree-sitter-surface, os, pydantic
+error-path  partial            50  explicit failure statements of every inventoried file (throw/raise, exit calls, rejected promises); errors raised by called code, error callbacks and HTTP error responses are not followed
+            detectors: tree-sitter-raise
+
+Not enumerated:
+  command,flag,route,env  app/api/routes/avatar.py:13  package sqlalchemy is not one rust-anything knows: it may declare commands, flags or routes, or read the environment (imported by 11 files)
+  command,flag,route,env  app/api/routes/share.py:61  package google is not one rust-anything knows: it may declare commands, flags or routes, or read the environment (imported by 2 files)
+  command,flag,route,env  app/api/routes/share.py:62  package googleapiclient is not one rust-anything knows: it may declare commands, flags or routes, or read the environment (imported by 4 files)
+  command,flag,route,env  app/services/google_oauth.py:18  package google_auth_oauthlib is not one rust-anything knows: it may declare commands, flags or routes, or read the environment
+  command,flag,route,env  app/services/llm.py:27  package openai is not one rust-anything knows: it may declare commands, flags or routes, or read the environment
+  command,flag,route,env  app/services/rag.py:53  package vity_rag_rust is not one rust-anything knows: it may declare commands, flags or routes, or read the environment
+  command,flag,route,env  app/services/rag.py:125  package rapidocr_onnxruntime is not one rust-anything knows: it may declare commands, flags or routes, or read the environment
+  command,flag,route,env  app/services/rag.py:139  package pymupdf is not one rust-anything knows: it may declare commands, flags or routes, or read the environment
+  route  app/api/routes/auth.py:27  router is not mounted in this file; listed paths under it are relative
+  route  app/api/routes/avatar.py:26  router is not mounted in this file; listed paths under it are relative
+  route  app/api/routes/calendar.py:42  router is not mounted in this file; listed paths under it are relative
+  route  app/api/routes/chat.py:8  router is not mounted in this file; listed paths under it are relative
+  route  app/api/routes/drive.py:19  router is not mounted in this file; listed paths under it are relative
+  route  app/api/routes/gmail.py:19  router is not mounted in this file; listed paths under it are relative
+  route  app/api/routes/health.py:5  router is not mounted in this file; listed paths under it are relative
+  route  app/api/routes/rag.py:16  router is not mounted in this file; listed paths under it are relative
+  route  app/api/routes/search.py:16  router is not mounted in this file; listed paths under it are relative
+  route  app/api/routes/share.py:29  router is not mounted in this file; listed paths under it are relative
+  route  app/main.py:37  routes of health.router, which are not read here, are mounted under a prefix (prefix "/api"); listed paths under it are relative
+  route  app/main.py:38  routes of auth.router, which are not read here, are mounted under a prefix (prefix "/api"); listed paths under it are relative
+  route  app/main.py:39  routes of chat.router, which are not read here, are mounted under a prefix (prefix "/api"); listed paths under it are relative
+  route  app/main.py:40  routes of avatar.router, which are not read here, are mounted under a prefix (prefix "/api"); listed paths under it are relative
+  route  app/main.py:41  routes of share.router, which are not read here, are mounted under a prefix (prefix "/api"); listed paths under it are relative
+  route  app/main.py:42  routes of calendar.router, which are not read here, are mounted under a prefix (prefix "/api"); listed paths under it are relative
+  route  app/main.py:43  routes of drive.router, which are not read here, are mounted under a prefix (prefix "/api"); listed paths under it are relative
+  route  app/main.py:44  routes of gmail.router, which are not read here, are mounted under a prefix (prefix "/api"); listed paths under it are relative
+  route  app/main.py:45  routes of rag.router, which are not read here, are mounted under a prefix (prefix "/api"); listed paths under it are relative
+  route  app/main.py:46  routes of search.router, which are not read here, are mounted under a prefix (prefix "/api"); listed paths under it are relative
+
+562 obligations; 5 families are not fully enumerated

@@ -1,0 +1,36 @@
+hasil 10600889
+# Profile: `/home/hatch/workspace/vity-venv/bin/python /home/hatch/workspace/projects/vity-rust-anything-2027-01-01/rust/laporan-penuh/beban-vity.py`
+
+1958 ms in all; 6% of it in the repository's own code.
+
+| Function | File | Total | Self | Calls | Unit | Ceiling |
+| --- | --- | ---: | ---: | ---: | --- | ---: |
+| `<module>` | `app/services/chat_otomatis.py:1` | 55% (1083 ms) | 0 ms | 1 | `app/services/` | 2.24x |
+| `<module>` | `app/services/llm.py:1` | 54% (1056 ms) | 0 ms | 1 | `app/services/` | 2.17x |
+| `tokenisasi` | `app/services/rag.py:116` | 16% (315 ms) | 3 ms | 3000 | `app/services/` | 1.19x |
+| `tentukan_rute` | `app/services/chat_otomatis.py:149` | 10% (199 ms) | 10 ms | 3000 | `app/services/` | 1.11x |
+| `_menyebut_dokumen` | `app/services/chat_otomatis.py:127` | 8% (155 ms) | 18 ms | 2572 | `app/services/` | 1.09x |
+| `sisa_kunci_otp` | `app/services/batas_login.py:36` | 3% (61 ms) | 2 ms | 1000 | `app/services/` | 1.03x |
+| `_normalkan` | `app/services/chat_otomatis.py:119` | 3% (60 ms) | 10 ms | 7716 | `app/services/` | 1.03x |
+| `_bersihkan` | `app/services/batas_login.py:23` | 3% (57 ms) | 57 ms | 2000 | `app/services/` | 1.03x |
+| `<genexpr>` | `app/services/chat_otomatis.py:139` | 3% (52 ms) | 9 ms | 5144 | `app/services/` | 1.03x |
+| `<module>` | `app/core/config.py:1` | 2% (38 ms) | 0 ms | 1 | `app/core/` | 1.02x |
+| `_sisa_kunci` | `app/services/batas_login.py:28` | 2% (30 ms) | 1 ms | 1000 | `app/services/` | 1.02x |
+
+Ceiling: how much faster the whole run could get if that function took no time at all (Amdahl's law, child-process waits excluded). A port lands below it, never above.
+
+## How far to trust this
+
+- Python is profiled with cProfile, which traces every call and slows call-heavy code several times: the times are of the profiled run, and a function with many small calls looks hotter than it is.
+
+## What to port
+
+- **`tokenisasi`** (`app/services/rag.py:116`) (16%): Hot and exported by `app/services/`: port it (`rust-anything bridge /home/hatch/workspace/projects/vity-rust-anything-2027-01-01/backend app/services/`), then check `rust-anything bench /home/hatch/workspace/projects/vity-rust-anything-2027-01-01/backend/rust/services-rs`.
+- **`tentukan_rute`** (`app/services/chat_otomatis.py:149`) (10%): Hot and exported by `app/services/`: port it (`rust-anything bridge /home/hatch/workspace/projects/vity-rust-anything-2027-01-01/backend app/services/`), then check `rust-anything bench /home/hatch/workspace/projects/vity-rust-anything-2027-01-01/backend/rust/services-rs`.
+- **`_menyebut_dokumen`** (`app/services/chat_otomatis.py:127`) (8%): Hot inside `app/services/`: port the exported function that calls it, with it.
+- **`sisa_kunci_otp`** (`app/services/batas_login.py:36`) (3%): Too little to call hot: 3% of a 1958 ms run. Profile a longer workload (loop it, or give it a bigger input) before porting `sisa_kunci_otp`; if it still stands out, `rust-anything bridge /home/hatch/workspace/projects/vity-rust-anything-2027-01-01/backend app/services/`.
+- **`_normalkan`** (`app/services/chat_otomatis.py:119`) (3%): Hot inside `app/services/`: port the exported function that calls it, with it.
+- **`_bersihkan`** (`app/services/batas_login.py:23`) (3%): Hot inside `app/services/`: port the exported function that calls it, with it.
+- **`<genexpr>`** (`app/services/chat_otomatis.py:139`) (3%): Hot inside `app/services/`: port the exported function that calls it, with it.
+- **`_sisa_kunci`** (`app/services/batas_login.py:28`) (2%): Hot inside `app/services/`: port the exported function that calls it, with it.
+

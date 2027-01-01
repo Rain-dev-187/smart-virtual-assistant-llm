@@ -1,0 +1,87 @@
+{
+  "unit": "app/services/batas_login.py",
+  "files": 1,
+  "fingerprint": "4ab10b9993a66d90",
+  "file_sha256": {
+    "app/services/batas_login.py": "af59c1d32af68870821713488a1603286311c248d822f7404ee253ca8b5b83c6"
+  },
+  "closure": 2,
+  "producer": {
+    "version": "6.5.0",
+    "sha256": "09f1bdea93a948ad224f6ed9813543c7d85a7fa1b7c2fa4881eb08c57f122ba7",
+    "target": "x86_64-linux"
+  },
+  "loosened": {
+    "float_tolerance": null,
+    "ignore_key_order": false,
+    "messages": false,
+    "no_messages": false
+  },
+  "time_zone": {
+    "TZ": "UTC",
+    "pinned": true
+  },
+  "locale": {
+    "LC_ALL": null,
+    "LC_CTYPE": null,
+    "LC_MESSAGES": null,
+    "LANG": null
+  },
+  "cases": 183,
+  "cases_hash": "ffb78980a4cb4217",
+  "coverage": {
+    "lines": 31,
+    "reached": 25,
+    "files": [
+      {
+        "file": "app/services/batas_login.py",
+        "lines": 31,
+        "reached": 25,
+        "missed": "32, 44, 49, 61, 66-67"
+      }
+    ]
+  },
+  "generated": 183,
+  "dropped": 0,
+  "inapplicable": 0,
+  "explored": [],
+  "sources": true,
+  "reach": {
+    "outcomes": 4,
+    "reached": 1,
+    "unreached": [
+      {
+        "file": "app/services/batas_login.py",
+        "line": 30,
+        "column": 8,
+        "condition": "len(aktif) < batas",
+        "never": "false"
+      }
+    ],
+    "never_evaluated": [
+      {
+        "file": "app/services/batas_login.py",
+        "line": 24,
+        "column": 35,
+        "condition": "sekarang - t < JENDELA_DETIK",
+        "never": "evaluated"
+      }
+    ],
+    "tried": 0,
+    "kept": 0
+  },
+  "runtime": {
+    "program": "python3",
+    "version": "Python 3.12.3"
+  },
+  "invocation": {
+    "args": [
+      "record",
+      "rust/batas-login-rs",
+      "--pin-clock",
+      "--count",
+      "50"
+    ],
+    "cwd": "../.."
+  }
+}

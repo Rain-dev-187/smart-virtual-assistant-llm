@@ -1,0 +1,391 @@
+{
+  "unit": "app/services/chat_otomatis.py",
+  "files": 5,
+  "fingerprint": "eef559fab6661f50",
+  "file_sha256": {
+    "app/core/config.py": "32a09b98a71b8a7dc482229a9ec1d6cf592957a9da573ca7aa631ff0a07420a8",
+    "app/services/__init__.py": "527c668d5ae4f9e34e46c8ad88ce3c5b4a41eb27ec684ace6a4f11621fc42edf",
+    "app/services/chat_otomatis.py": "b8e0bf495311f1da9943914019a3a82e9bc2a81314822ce703eb2f287d19f941",
+    "app/services/llm.py": "6b3e36e521530e4fab41418208a0655b2856d20e54d37410258ff0322a62fa50",
+    "app/services/search.py": "8a2fe164f09867fbeeac4116acd64927bf2468c9c92cf6af634a85b2bfaca418"
+  },
+  "closure": 2,
+  "producer": {
+    "version": "6.5.0",
+    "sha256": "09f1bdea93a948ad224f6ed9813543c7d85a7fa1b7c2fa4881eb08c57f122ba7",
+    "target": "x86_64-linux"
+  },
+  "loosened": {
+    "float_tolerance": null,
+    "ignore_key_order": false,
+    "messages": false,
+    "no_messages": false
+  },
+  "time_zone": {
+    "TZ": null,
+    "localtime": "Etc/UTC"
+  },
+  "locale": {
+    "LC_ALL": null,
+    "LC_CTYPE": null,
+    "LC_MESSAGES": null,
+    "LANG": null
+  },
+  "cases": 536,
+  "cases_hash": "24a5c5f4e1902aa7",
+  "coverage": {
+    "lines": 119,
+    "reached": 77,
+    "files": [
+      {
+        "file": "app/services/chat_otomatis.py",
+        "lines": 119,
+        "reached": 77,
+        "missed": "210-213, 215-219, 228-235, 238-247, 249-253, 255-260, 262-265"
+      }
+    ]
+  },
+  "generated": 536,
+  "dropped": 0,
+  "inapplicable": 0,
+  "explored": [],
+  "sources": true,
+  "reach": {
+    "outcomes": 139,
+    "reached": 56,
+    "unreached": [
+      {
+        "file": "app/services/chat_otomatis.py",
+        "line": 172,
+        "column": 32,
+        "condition": "edukasi",
+        "never": "true"
+      },
+      {
+        "file": "app/services/chat_otomatis.py",
+        "line": 185,
+        "column": 24,
+        "condition": "waktu_berubah",
+        "never": "true"
+      },
+      {
+        "file": "app/services/chat_otomatis.py",
+        "line": 217,
+        "column": 9,
+        "condition": "except Exception",
+        "never": "run"
+      },
+      {
+        "file": "app/services/chat_otomatis.py",
+        "line": 241,
+        "column": 9,
+        "condition": "except SearchError",
+        "never": "run"
+      },
+      {
+        "file": "app/services/llm.py",
+        "line": 221,
+        "column": 5,
+        "condition": "except APIError as galat",
+        "never": "run"
+      },
+      {
+        "file": "app/services/search.py",
+        "line": 68,
+        "column": 5,
+        "condition": "except (TypeError, ValueError)",
+        "never": "run"
+      },
+      {
+        "file": "app/services/search.py",
+        "line": 123,
+        "column": 5,
+        "condition": "except (urllib.error.URLError, TimeoutError, ValueError, Uni...",
+        "never": "run"
+      }
+    ],
+    "never_evaluated": [
+      {
+        "file": "app/services/chat_otomatis.py",
+        "line": 172,
+        "column": 43,
+        "condition": "\"[hidden]\" in teks.lower()",
+        "never": "evaluated"
+      },
+      {
+        "file": "app/services/chat_otomatis.py",
+        "line": 210,
+        "column": 8,
+        "condition": "layanan_rag.indeks is None",
+        "never": "evaluated"
+      },
+      {
+        "file": "app/services/chat_otomatis.py",
+        "line": 210,
+        "column": 39,
+        "condition": "re.search( r\"[hidden]\", pertanyaan, re.IGNORECASE, )",
+        "never": "evaluated"
+      },
+      {
+        "file": "app/services/chat_otomatis.py",
+        "line": 238,
+        "column": 8,
+        "condition": "rute == RUTE_WEB",
+        "never": "evaluated"
+      },
+      {
+        "file": "app/services/chat_otomatis.py",
+        "line": 255,
+        "column": 8,
+        "condition": "rute == RUTE_DOKUMEN",
+        "never": "evaluated"
+      },
+      {
+        "file": "app/services/llm.py",
+        "line": 132,
+        "column": 12,
+        "condition": "nama",
+        "never": "evaluated"
+      },
+      {
+        "file": "app/services/llm.py",
+        "line": 132,
+        "column": 21,
+        "condition": "nama not in daftar",
+        "never": "evaluated"
+      },
+      {
+        "file": "app/services/llm.py",
+        "line": 139,
+        "column": 12,
+        "condition": "bool(settings.llm_api_key)",
+        "never": "evaluated"
+      },
+      {
+        "file": "app/services/llm.py",
+        "line": 160,
+        "column": 8,
+        "condition": "len(daftar) > 1",
+        "never": "evaluated"
+      },
+      {
+        "file": "app/services/llm.py",
+        "line": 160,
+        "column": 28,
+        "condition": "\"openrouter\" in settings.llm_base_url.lower()",
+        "never": "evaluated"
+      },
+      {
+        "file": "app/services/llm.py",
+        "line": 164,
+        "column": 12,
+        "condition": "pilihan.message.content",
+        "never": "evaluated"
+      },
+      {
+        "file": "app/services/llm.py",
+        "line": 165,
+        "column": 17,
+        "condition": "pilihan.finish_reason",
+        "never": "evaluated"
+      },
+      {
+        "file": "app/services/llm.py",
+        "line": 174,
+        "column": 8,
+        "condition": "settings.llm_api_key",
+        "never": "evaluated"
+      },
+      {
+        "file": "app/services/llm.py",
+        "line": 178,
+        "column": 19,
+        "condition": "status is not None",
+        "never": "evaluated"
+      },
+      {
+        "file": "app/services/llm.py",
+        "line": 193,
+        "column": 12,
+        "condition": "_llm_configured()",
+        "never": "evaluated"
+      },
+      {
+        "file": "app/services/llm.py",
+        "line": 202,
+        "column": 18,
+        "condition": "settings.llm_base_url",
+        "never": "evaluated"
+      },
+      {
+        "file": "app/services/llm.py",
+        "line": 206,
+        "column": 16,
+        "condition": "history",
+        "never": "evaluated"
+      },
+      {
+        "file": "app/services/llm.py",
+        "line": 214,
+        "column": 12,
+        "condition": "alasan_selesai == \"length\"",
+        "never": "evaluated"
+      },
+      {
+        "file": "app/services/llm.py",
+        "line": 230,
+        "column": 12,
+        "condition": "isi",
+        "never": "evaluated"
+      },
+      {
+        "file": "app/services/llm.py",
+        "line": 232,
+        "column": 8,
+        "condition": "alasan_selesai == \"length\"",
+        "never": "evaluated"
+      },
+      {
+        "file": "app/services/search.py",
+        "line": 61,
+        "column": 12,
+        "condition": "isinstance(hasil, dict)",
+        "never": "evaluated"
+      },
+      {
+        "file": "app/services/search.py",
+        "line": 63,
+        "column": 15,
+        "condition": "hasil.get(\"url\")",
+        "never": "evaluated"
+      },
+      {
+        "file": "app/services/search.py",
+        "line": 64,
+        "column": 13,
+        "condition": "url.startswith(\"[hidden]\")",
+        "never": "evaluated"
+      },
+      {
+        "file": "app/services/search.py",
+        "line": 64,
+        "column": 42,
+        "condition": "url.startswith(\"[hidden]\")",
+        "never": "evaluated"
+      },
+      {
+        "file": "app/services/search.py",
+        "line": 67,
+        "column": 22,
+        "condition": "hasil.get(\"score\")",
+        "never": "evaluated"
+      },
+      {
+        "file": "app/services/search.py",
+        "line": 71,
+        "column": 22,
+        "condition": "hasil.get(\"title\")",
+        "never": "evaluated"
+      },
+      {
+        "file": "app/services/search.py",
+        "line": 73,
+        "column": 24,
+        "condition": "hasil.get(\"content\")",
+        "never": "evaluated"
+      },
+      {
+        "file": "app/services/search.py",
+        "line": 92,
+        "column": 19,
+        "condition": "re.search(r\"[hidden]\", pertanyaan)",
+        "never": "evaluated"
+      },
+      {
+        "file": "app/services/search.py",
+        "line": 93,
+        "column": 8,
+        "condition": "cocok_tahun",
+        "never": "evaluated"
+      },
+      {
+        "file": "app/services/search.py",
+        "line": 98,
+        "column": 10,
+        "condition": "\"tahun ini\" in pertanyaan.lower()",
+        "never": "evaluated"
+      },
+      {
+        "file": "app/services/search.py",
+        "line": 103,
+        "column": 10,
+        "condition": "any( penanda in pertanyaan.lower() for penanda in (\"terbaru\"...",
+        "never": "evaluated"
+      },
+      {
+        "file": "app/services/search.py",
+        "line": 104,
+        "column": 9,
+        "condition": "penanda in pertanyaan.lower()",
+        "never": "evaluated"
+      },
+      {
+        "file": "app/services/search.py",
+        "line": 127,
+        "column": 42,
+        "condition": "isinstance(isi, dict)",
+        "never": "evaluated"
+      },
+      {
+        "file": "app/services/search.py",
+        "line": 128,
+        "column": 12,
+        "condition": "isinstance(hasil_mentah, list)",
+        "never": "evaluated"
+      },
+      {
+        "file": "app/services/search.py",
+        "line": 133,
+        "column": 12,
+        "condition": "bersih is not None",
+        "never": "evaluated"
+      },
+      {
+        "file": "app/services/search.py",
+        "line": 173,
+        "column": 12,
+        "condition": "settings.search_api_key",
+        "never": "evaluated"
+      },
+      {
+        "file": "app/services/search.py",
+        "line": 179,
+        "column": 12,
+        "condition": "sumber",
+        "never": "evaluated"
+      },
+      {
+        "file": "app/services/search.py",
+        "line": 182,
+        "column": 8,
+        "condition": "mode_llm != \"llm\"",
+        "never": "evaluated"
+      }
+    ],
+    "tried": 1742,
+    "kept": 1
+  },
+  "runtime": {
+    "program": "python3",
+    "version": "Python 3.12.3"
+  },
+  "invocation": {
+    "args": [
+      "record",
+      "rust/chat-otomatis-rs",
+      "--inputs",
+      "rust/laporan-penuh/masukan-rute.jsonl"
+    ],
+    "cwd": "../.."
+  }
+}
