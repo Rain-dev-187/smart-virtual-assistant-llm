@@ -1,0 +1,40 @@
+// Percobaan skill Blood untuk VITY (2027-01-02), branch terpisah.
+// Port ilustratif logika murni avatar_svg.py (backend/app/services/).
+// ILUSTRATIF, BELUM TERVERIFIKASI COMPILER: compiler Blood tidak
+// diinstal (aturan skill: instal compiler butuh persetujuan terpisah
+// Mio), jadi blood check/test/lint belum pernah jalan untuk berkas
+// ini. Jangan dipakai di aplikasi sebelum terverifikasi versi terpin.
+
+namespace avatar_vity
+
+// Jenis topi avatar, sama dengan kunci HATS di avatar_svg.py.
+enum Topi { Toga, TopiBiasa, Mahkota, TanpaTopi }
+
+// Keadaan avatar: diam bergoyang atau bekerja melompat.
+enum Keadaan { Diam, Bekerja }
+
+// Kelas CSS grup avatar mengikuti keadaan, sama seperti Python:
+// "working" -> "work", selain itu -> "sway".
+fn kelas_grup(keadaan: Keadaan) -> str {
+    match keadaan {
+        Keadaan.Bekerja => "work",
+        Keadaan.Diam => "sway",
+    }
+}
+
+// Percikan bintang hanya tampil saat avatar bekerja.
+fn ada_percikan(keadaan: Keadaan) -> bool {
+    match keadaan {
+        Keadaan.Bekerja => true,
+        Keadaan.Diam => false,
+    }
+}
+
+// Kacamata hanya tampil bila aksesori yang diminta "kacamata".
+fn pakai_kacamata(aksesori: str) -> bool {
+    aksesori == "kacamata"
+}
+
+// Topi tak dikenal di Python jatuh ke toga; di Blood enum membuat
+// keadaan tak dikenal tidak bisa dinyatakan sama sekali.
+fn topi_bawaan() -> Topi { Topi.Toga }
